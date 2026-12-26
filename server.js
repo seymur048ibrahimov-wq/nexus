@@ -14,6 +14,8 @@ const PUB = path.join(DATA, 'tip_public.pem');
 const MAX_FILE = 10 * 1024 * 1024;        // bir fayl
 const QUOTA = 100 * 1024 * 1024;          // bir istifadəçi (Free)
 const SESSION_MS = 24 * 3600 * 1000;
+const TOTAL_QUOTA = Number(process.env.TOTAL_QUOTA_MB || 400) * 1024 * 1024; // bütün disk
+const SCRYPT = { N: 2 ** 15, r: 8, p: 1, maxmem: 64 * 1024 * 1024 };
 
 fs.mkdirSync(path.join(DATA, 'files'), { recursive: true });
 const db = new DatabaseSync(path.join(DATA, 'nexus.db'));
@@ -25,6 +27,54 @@ CREATE TABLE IF NOT EXISTS files(id TEXT PRIMARY KEY, user_id INTEGER, size INTE
 CREATE TABLE IF NOT EXISTS tips(id INTEGER PRIMARY KEY, key BLOB, iv BLOB, body BLOB, created INTEGER);
 CREATE TABLE IF NOT EXISTS reports(id INTEGER PRIMARY KEY, file_id TEXT, reason TEXT, created INTEGER);
 `);
+
+// Əvvəlki versiyanın bazasına yeni sütunlar
+const cols = db.prepare('PRAGMA table_info(users)').all().map((c) => c.name);
+if (!cols.includes('kdf')) db.exec('ALTER TABLE users ADD COLUMN kdf INTEGER DEFAULT 1');
+for (const [c, t] of [['totp', 'TEXT'], ['totp_pending', 'TEXT'], ['totp_last', 'INTEGER DEFAULT 0'], ['recovery', 'TEXT']])
+  if (!cols.includes(c)) db.exec(`ALTER TABLE users ADD COLUMN ${c} ${t}`);
+
+const hashPassword = (password, salt, kdf = 2) => scrypt(password, salt, 64, kdf === 2 ? SCRYPT : {});
+async function passwordOk(user, password) {
+  const hash = await hashPassword(String(password || '').slice(0, 200), user ? user.salt : Buffer.alloc(16), user?.kdf ?? 2);
+  return !!user && crypto.timingSafeEqual(hash, user.hash);
+}
+
+// TOTP (RFC 6238): 6 rəqəm, 30 saniyə
+const B32 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
+function newSecret() {
+  return Array.from(crypto.randomBytes(32), (b) => B32[b & 31]).join('');
+}
+function totp(secret, counter) {
+  const bits = [...secret].map((c) => B32.indexOf(c).toString(2).padStart(5, '0')).join('');
+  const key = Buffer.from(bits.match(/.{8}/g).map((b) => parseInt(b, 2)));
+  const msg = Buffer.alloc(8);
+  msg.writeBigUInt64BE(BigInt(counter));
+  const h = crypto.createHmac('sha1', key).update(msg).digest();
+  return String((h.readUInt32BE(h[h.length - 1] & 15) & 0x7fffffff) % 1e6).padStart(6, '0');
+}
+// Uyğun gələn zaman addımını qaytarır; işlənmiş kod təkrar qəbul olunmur
+function matchTotp(secret, code, last) {
+  const now = Math.floor(Date.now() / 30000);
+  return [now - 1, now, now + 1].find((c) => c > last && totp(secret, c) === code);
+}
+function secondFactor(user, input) {
+  const code = String(input || '').replace(/[\s-]/g, '').toLowerCase();
+  const step = matchTotp(user.totp, code, user.totp_last);
+  if (step) { db.prepare('UPDATE users SET totp_last=? WHERE id=?').run(step, user.id); return true; }
+  const fresh = db.prepare('SELECT recovery FROM users WHERE id=?').get(user.id);
+  const list = JSON.parse(fresh.recovery || '[]');
+  const i = list.indexOf(sha(code));
+  if (i < 0) return false;
+  list.splice(i, 1);
+  db.prepare('UPDATE users SET recovery=? WHERE id=?').run(JSON.stringify(list), user.id);
+  return true;
+}
+
+function tipPublicKey() {
+  const pem = process.env.TIP_PUBLIC_KEY?.replace(/\\n/g, '\n') || (fs.existsSync(PUB) && fs.readFileSync(PUB));
+  return pem ? crypto.createPublicKey(pem) : null;
+}
 
 const sha = (s) => crypto.createHash('sha256').update(s).digest('hex');
 const filePath = (id) => path.join(DATA, 'files', id);
@@ -121,13 +171,18 @@ async function api(req, res, url) {
     if (route === 'register') {
       if (found) return send(res, 409, { error: 'Bu e-poçtla hesab açmaq mümkün olmadı' });
       const salt = crypto.randomBytes(16);
-      const hash = await scrypt(password, salt, 64);
-      const r = db.prepare('INSERT OR IGNORE INTO users(email,salt,hash) VALUES(?,?,?)').run(email, salt, hash);
+      const hash = await hashPassword(password, salt);
+      const r = db.prepare('INSERT OR IGNORE INTO users(email,salt,hash,kdf) VALUES(?,?,?,2)').run(email, salt, hash);
       if (!r.changes) return send(res, 409, { error: 'Bu e-poçtla hesab açmaq mümkün olmadı' });
       return startSession(res, { id: Number(r.lastInsertRowid), email });
     }
-    const hash = await scrypt(password, found ? found.salt : Buffer.alloc(16), 64);
-    if (!found || !crypto.timingSafeEqual(hash, found.hash)) return send(res, 401, { error: 'E-poçt və ya parol səhvdir' });
+    // Bir hesaba müxtəlif IP-lərdən parol sınamağın qarşısı
+    if (limited('mail:' + email, 20, 15 * 60 * 1000)) return send(res, 429, { error: 'Çox cəhd. 15 dəqiqə gözlə.' });
+    if (!await passwordOk(found, password)) return send(res, 401, { error: 'E-poçt və ya parol səhvdir' });
+    if (found.totp) {
+      if (!body.code) return send(res, 401, { error: 'Təsdiq kodunu yaz', mfa: true });
+      if (!secondFactor(found, body.code)) return send(res, 401, { error: 'Kod səhvdir', mfa: true });
+    }
     return startSession(res, found);
   }
 
@@ -149,9 +204,9 @@ async function api(req, res, url) {
 
   // Anonim xəbərdarlıq: hesab tələb etmir, IP bazaya yazılmır
   if (route === 'tip' && req.method === 'GET') {
-    if (!fs.existsSync(PUB)) return send(res, 503, { error: 'Anonim qəbul hələ aktiv deyil' });
-    const key = crypto.createPublicKey(fs.readFileSync(PUB)).export({ type: 'spki', format: 'der' });
-    return send(res, 200, { key: key.toString('base64') });
+    const pub = tipPublicKey();
+    if (!pub) return send(res, 503, { error: 'Anonim qəbul hələ aktiv deyil' });
+    return send(res, 200, { key: pub.export({ type: 'spki', format: 'der' }).toString('base64') });
   }
   if (route === 'tip' && req.method === 'POST') {
     if (limited('tip:' + ip, 5, 3600 * 1000)) return send(res, 429, { error: 'Bir az sonra yenə cəhd et' });
@@ -169,7 +224,50 @@ async function api(req, res, url) {
   const user = currentUser(req);
   if (!user) return send(res, 401, { error: 'Daxil ol' });
 
-  if (req.method === 'GET' && route === 'me') return send(res, 200, { email: user.email });
+  if (req.method === 'GET' && route === 'me') {
+    const u = db.prepare('SELECT totp FROM users WHERE id=?').get(user.id);
+    return send(res, 200, { email: user.email, mfa: !!u.totp });
+  }
+  if (req.method === 'POST' && ['mfa-setup', 'mfa-enable', 'mfa-disable', 'password', 'delete-account'].includes(route)) {
+    if (limited('account:' + user.id, 15, 15 * 60 * 1000)) return send(res, 429, { error: 'Çox cəhd. 15 dəqiqə gözlə.' });
+    const body = await readJson(req);
+    const u = db.prepare('SELECT * FROM users WHERE id=?').get(user.id);
+    if (route === 'mfa-enable') {
+      const step = u.totp_pending && matchTotp(u.totp_pending, String(body.code || '').trim(), 0);
+      if (!step) return send(res, 400, { error: 'Kod səhvdir' });
+      const codes = Array.from({ length: 8 }, () => crypto.randomBytes(5).toString('hex'));
+      db.prepare('UPDATE users SET totp=totp_pending, totp_pending=NULL, totp_last=?, recovery=? WHERE id=?')
+        .run(step, JSON.stringify(codes.map(sha)), u.id);
+      db.prepare('DELETE FROM sessions WHERE user_id=? AND token<>?').run(u.id, sha(sessionToken(req)));
+      return send(res, 200, { codes });
+    }
+    // Qalan əməliyyatlar parol tələb edir
+    if (!await passwordOk(u, body.password)) return send(res, 403, { error: 'Parol səhvdir' });
+    if (route === 'mfa-setup') {
+      if (u.totp) return send(res, 409, { error: 'MFA artıq aktivdir' });
+      const secret = newSecret();
+      db.prepare('UPDATE users SET totp_pending=? WHERE id=?').run(secret, u.id);
+      return send(res, 200, { secret, url: `otpauth://totp/NEXUS:${encodeURIComponent(u.email)}?secret=${secret}&issuer=NEXUS` });
+    }
+    if (u.totp && !secondFactor(u, body.code)) return send(res, 403, { error: 'Təsdiq kodu səhvdir' });
+    if (route === 'mfa-disable') {
+      db.prepare('UPDATE users SET totp=NULL, recovery=NULL WHERE id=?').run(u.id);
+      return send(res, 200, { ok: true });
+    }
+    if (route === 'password') {
+      const next = String(body.next || '');
+      if (next.length < 10 || next.length > 200) return send(res, 400, { error: 'Yeni parol ən azı 10 simvol olmalıdır' });
+      const salt = crypto.randomBytes(16);
+      db.prepare('UPDATE users SET salt=?, hash=?, kdf=2 WHERE id=?').run(salt, await hashPassword(next, salt), u.id);
+      db.prepare('DELETE FROM sessions WHERE user_id=? AND token<>?').run(u.id, sha(sessionToken(req)));
+      return send(res, 200, { ok: true });
+    }
+    for (const f of db.prepare('SELECT id FROM files WHERE user_id=?').all(u.id)) fs.rmSync(filePath(f.id), { force: true });
+    db.prepare('DELETE FROM files WHERE user_id=?').run(u.id);
+    db.prepare('DELETE FROM sessions WHERE user_id=?').run(u.id);
+    db.prepare('DELETE FROM users WHERE id=?').run(u.id);
+    return send(res, 200, { ok: true }, { 'Set-Cookie': cookie('', 0) });
+  }
   if (req.method === 'POST' && route === 'logout') {
     db.prepare('DELETE FROM sessions WHERE token=?').run(sha(sessionToken(req)));
     return send(res, 200, { ok: true }, { 'Set-Cookie': cookie('', 0) });
@@ -188,6 +286,8 @@ async function api(req, res, url) {
     // Kvota yoxlaması və yazı arasında await yoxdur, ona görə limiti keçmək olmur
     const used = db.prepare('SELECT COALESCE(SUM(size),0) s FROM files WHERE user_id=?').get(user.id).s;
     if (used + data.length > QUOTA) return send(res, 413, { error: 'Yaddaş limiti dolub (100 MB)' });
+    const total = db.prepare('SELECT COALESCE(SUM(size),0) s FROM files').get().s;
+    if (total + data.length > TOTAL_QUOTA) return send(res, 507, { error: 'Server yaddaşı doludur' });
     const fid = crypto.randomBytes(16).toString('hex');
     fs.writeFileSync(filePath(fid), data);
     db.prepare('INSERT INTO files(id,user_id,size,created,expires,max_downloads) VALUES(?,?,?,?,?,?)')

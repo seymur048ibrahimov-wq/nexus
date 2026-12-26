@@ -22,3 +22,9 @@ small { color: #8b949e; }
 ol { padding-left: 34px; margin: 0; }
 ol li { display: list-item; }
 ol li span { margin-right: 8px; }
+.stack { display: flex; flex-direction: column; gap: 10px; }
+summary { cursor: pointer; font-weight: 600; }
+pre { white-space: pre-wrap; user-select: all; color: #f6c177; }
+button.danger { background: transparent; color: #ff7b72; border: 1px solid #ff7b72; }
+#search { margin-bottom: 12px; }
+:focus-visible { outline: 2px solid #4fd1c5; outline-offset: 2px; }

@@ -8,7 +8,10 @@ const unb64 = (s) => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/'
 
 async function api(url, opts = {}) {
   const res = await fetch('/api/' + url, { ...opts, headers: { 'X-Nexus': '1', ...opts.headers } });
-  if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || 'Xəta');
+  if (!res.ok) {
+    const body = await res.json().catch(() => ({}));
+    throw Object.assign(new Error(body.error || 'Xəta'), { mfa: body.mfa });
+  }
   return res;
 }
 
@@ -74,7 +77,11 @@ function build() {
     $('home').append(tile('s' + i, name));
     $('sections').append(page('s' + i, name, ...ext, list));
   });
-  $('home').append(tile('rules', 'Qaydalar'));
+  $('home').append(tile('lessons', 'Təhlükəsizlik dərsləri'), tile('rules', 'Qaydalar'));
+  $('sections').append(page('lessons', 'Təhlükəsizlik dərsləri', el('ol', {}, ...[
+    'Hər sayta ayrı, uzun parol qoy və parol meneceri işlət.', 'İki mərhələli girişi (MFA) aç.',
+    'Gözləmədiyin linkə basmazdan əvvəl ünvanı yoxla.', 'Telefonu və tətbiqləri vaxtında yenilə.',
+    'Heç kimə SMS və ya təsdiq kodu demə.'].map((t) => el('li', { textContent: t })))));
   $('sections').append(page('rules', 'NEXUS-da qadağandır', el('ul', {}, ...BANNED.map((t) => el('li', { textContent: t })))));
 }
 
@@ -88,21 +95,38 @@ async function show() {
     if (!el.hidden) current = true;
   }
   $('home').hidden = !!share || current;
+  $('search').hidden = !!share || current;
+  $('search').value = '';
+  $('found').hidden = true;
   $('back').hidden = !share && !current;
   if (page !== 'files') return;
   let me = null;
   try { me = await (await api('me')).json(); } catch {}
   $('auth').hidden = !!me;
   $('panel').hidden = !me;
-  if (me) { $('who').textContent = me.email; await run(loadList); }
+  $('mfabox').hidden = $('codes').hidden = true;
+  $('codes').textContent = '';
+  if (me) {
+    $('who').textContent = me.email;
+    $('mfastate').textContent = 'MFA: ' + (me.mfa ? 'aktivdir' : 'söndürülüb');
+    $('mfasetup').hidden = me.mfa;
+    $('mfadisable').hidden = !me.mfa;
+    await run(loadList);
+  }
 }
 
 $('auth').onsubmit = (e) => {
   e.preventDefault();
   const action = e.submitter?.value || 'login';
   run(async () => {
-    await api(action, { method: 'POST', body: JSON.stringify({ email: $('email').value, password: $('password').value }) });
-    $('password').value = '';
+    try {
+      await api(action, { method: 'POST', body: JSON.stringify({ email: $('email').value, password: $('password').value, code: $('code').value }) });
+    } catch (err) {
+      if (err.mfa) { $('code').hidden = false; $('code').focus(); }
+      throw err;
+    }
+    $('password').value = $('code').value = '';
+    $('code').hidden = true;
     await show();
   });
 };
@@ -165,6 +189,44 @@ $('tip').onsubmit = (e) => {
     $('tiptext').value = '';
     say('Göndərildi');
   });
+};
+
+const account = async (route, extra = {}) => (await api(route, { method: 'POST',
+  body: JSON.stringify({ password: $('curpass').value, code: $('curcode').value, ...extra }) })).json();
+const clearAccount = () => { for (const id of ['curpass', 'curcode', 'nextpass', 'newcode', 'secret']) $(id).value = ''; };
+
+$('mfasetup').onclick = () => run(async () => {
+  const { secret, url } = await account('mfa-setup');
+  $('secret').value = secret;
+  $('otplink').href = url;
+  $('mfabox').hidden = false;
+});
+$('mfaenable').onclick = () => run(async () => {
+  const { codes } = await account('mfa-enable', { code: $('newcode').value });
+  clearAccount();
+  await show();
+  $('codes').textContent = 'Bərpa kodları (yalnız indi görünür, yadda saxla):\n' + codes.join('\n');
+  $('codes').hidden = false;
+  say('MFA aktiv edildi');
+});
+$('mfadisable').onclick = () => run(async () => { await account('mfa-disable'); clearAccount(); await show(); say('MFA söndürüldü'); });
+$('chpass').onclick = () => run(async () => { await account('password', { next: $('nextpass').value }); clearAccount(); say('Parol dəyişdirildi'); });
+$('delacc').onclick = () => run(async () => {
+  if (!confirm('Hesab və bütün fayllar silinəcək. Geri qaytarmaq olmur. Davam edilsin?')) return;
+  await account('delete-account');
+  clearAccount();
+  await show();
+  say('Hesab silindi');
+});
+
+$('search').oninput = () => {
+  const q = $('search').value.trim().toLocaleLowerCase('az');
+  const hits = [];
+  if (q.length > 1) SECTIONS.forEach(([, items], i) => items.forEach((t) => {
+    if (t.toLocaleLowerCase('az').includes(q)) hits.push(el('li', {}, el('a', { href: '#s' + i, textContent: t })));
+  }));
+  $('found').replaceChildren(...hits);
+  $('found').hidden = !hits.length;
 };
 
 window.onhashchange = () => { say(''); show(); };

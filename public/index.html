@@ -11,12 +11,15 @@
   <h1>NEXUS</h1>
   <p class="sub">Ağ veb: məxfi və qanuni</p>
   <p id="msg" role="status"></p>
+  <input id="search" type="search" placeholder="120 istiqamətdə axtar..." aria-label="Axtarış">
+  <ul id="found" class="card" hidden></ul>
   <nav id="home" class="grid"></nav>
   <a id="back" href="#" hidden>← Ana səhifə</a>
   <div id="files" class="page" hidden>
   <form id="auth" class="card" hidden>
     <input id="email" type="email" placeholder="E-poçt" autocomplete="username" required>
     <input id="password" type="password" placeholder="Parol (ən azı 10 simvol)" autocomplete="current-password" minlength="10" required>
+    <input id="code" placeholder="6 rəqəmli kod və ya bərpa kodu" autocomplete="one-time-code" hidden>
     <button value="login">Daxil ol</button>
     <button value="register" class="ghost">Qeydiyyat</button>
   </form>
@@ -37,6 +40,25 @@
       </div>
     </form>
     <div class="card"><b>Fayllarım</b><ul id="list"></ul></div>
+    <details class="card">
+      <summary>Hesab və təhlükəsizlik</summary>
+      <b id="mfastate"></b>
+      <input id="curpass" type="password" placeholder="Hazırkı parol" autocomplete="current-password">
+      <input id="curcode" placeholder="MFA kodu (aktivdirsə)" autocomplete="one-time-code">
+      <button type="button" id="mfasetup">MFA qur</button>
+      <div id="mfabox" class="stack" hidden>
+        <p>Authenticator tətbiqinə bu açarı əlavə et:</p>
+        <input id="secret" readonly>
+        <a id="otplink">Authenticator tətbiqində aç</a>
+        <input id="newcode" inputmode="numeric" placeholder="Tətbiqdəki 6 rəqəm">
+        <button type="button" id="mfaenable">Təsdiqlə</button>
+      </div>
+      <pre id="codes" hidden></pre>
+      <button type="button" id="mfadisable" class="ghost">MFA-nı söndür</button>
+      <input id="nextpass" type="password" placeholder="Yeni parol" autocomplete="new-password">
+      <button type="button" id="chpass" class="ghost">Parolu dəyiş</button>
+      <button type="button" id="delacc" class="danger">Hesabı sil</button>
+    </details>
     <button id="logout" class="ghost">Çıxış</button>
   </section>
 
