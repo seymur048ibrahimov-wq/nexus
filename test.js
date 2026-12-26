@@ -124,6 +124,24 @@ const call = async (url, method = 'GET', body, headers = { 'X-Nexus': '1' }) => 
   assert.ok(!(await enter(users[1], {})).players.some((p) => p.say.includes('evil')));
   jar = '';
   assert.equal((await post('world', {})).status, 401);
+  // Video lenti
+  const mp4 = Buffer.concat([Buffer.from([0, 0, 0, 24]), Buffer.from('ftypisom'), Buffer.alloc(200)]);
+  const up = (body, q = 'adult=1') => fetch(base + '/api/feed?' + q, { method: 'POST', headers: { 'X-Nexus': '1', Cookie: jar }, body });
+  jar = users[1];
+  assert.equal((await up(Buffer.from('<html>'.repeat(40)))).status, 400);
+  assert.equal((await up(mp4, '')).status, 400);
+  const vid = (await (await up(mp4)).json()).id;
+  const part = await fetch(`${base}/api/feed/video/${vid}`, { headers: { Cookie: jar, Range: 'bytes=0-9' } });
+  assert.equal(part.status, 206);
+  assert.equal((await part.arrayBuffer()).byteLength, 10);
+  jar = users[3];
+  await post('feed/like/' + vid);
+  const shown = await (await fetch(base + '/api/feed', { headers: { Cookie: jar } })).json();
+  assert.equal(shown[0].likes, 1);
+  assert.equal(shown[0].fans.length, 0);
+  assert.equal((await fetch(`${base}/api/feed/item/${vid}`, { method: 'DELETE', headers: { 'X-Nexus': '1', Cookie: jar } })).status, 403);
+  jar = '';
+  assert.equal((await fetch(`${base}/api/feed/video/${vid}`)).status, 401);
   console.log('Bütün testlər keçdi');
 })().catch((e) => { console.error(e); process.exitCode = 1; })
   .finally(() => { srv.kill(); fs.rmSync(dir, { recursive: true, force: true }); });

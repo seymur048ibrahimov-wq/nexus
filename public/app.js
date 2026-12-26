@@ -65,7 +65,7 @@ function build() {
   const tile = (id, icon, name) => el('a', { href: '#' + id }, el('span', { textContent: icon }), name);
   const ICONS = ['💬', '🛒', '💳', '🔎', '🔐', '💻', '👥', '🎓', '🖥️', '⚖️'];
   const page = (id, name, ...kids) => el('section', { id, className: 'card page', hidden: true }, el('b', { textContent: name }), ...kids);
-  $('home').append(tile('world', '🌍', 'Sanal dünya'), tile('b/0', '🔥', 'Son paylaşımlar'), tile('safe', '🗄️', 'Şəxsi seyf'), tile('msgs', '💬', 'Mesajlar'), tile('note', '✉️', 'Gizli mesaj'), tile('files', '📁', 'Fayllar'), tile('tip', '🕵️', 'Anonim xəbərdarlıq'), tile('b/117', '🆘', 'Kömək lövhəsi'), tile('official', '📞', 'Rəsmi müraciət'));
+  $('home').append(tile('world', '🌍', 'Sanal dünya'), tile('video', '🎬', 'Video lenti'), tile('b/0', '🔥', 'Son paylaşımlar'), tile('safe', '🗄️', 'Şəxsi seyf'), tile('msgs', '💬', 'Mesajlar'), tile('note', '✉️', 'Gizli mesaj'), tile('files', '📁', 'Fayllar'), tile('tip', '🕵️', 'Anonim xəbərdarlıq'), tile('b/117', '🆘', 'Kömək lövhəsi'), tile('official', '📞', 'Rəsmi müraciət'));
   let n = 0;
   SECTIONS.forEach(([name, items, links], i) => {
     const list = el('ol', { start: n + 1 }, ...items.map((text) => {
@@ -171,6 +171,7 @@ async function showQueue() {
   }));
 }
 
+let lastPage = '';
 async function show() {
   const share = /^#f\/([a-f0-9]{32})\/([A-Za-z0-9_-]{43})$/.exec(location.hash);
   $('share').hidden = !share;
@@ -188,7 +189,12 @@ async function show() {
   for (const a of $('tabs').children) a.classList.toggle('on', a.getAttribute('href') === (location.hash || '#'));
   $('hello').hidden = true;
   if (!share && !current) greet();
+  // Mesajlara hər girişdə parol (və MFA aktivdirsə kod) yenidən istənir
+  if ((page === 'msgs') !== (lastPage === 'msgs')) SEYF.lock();
+  lastPage = page;
+  if (page !== 'video') window.VIDEO?.stop();
   run(badge);
+  if (page === 'video') return run(() => VIDEO.page());
   if (page === 'world') return run(() => WORLD.enter());
   window.WORLD?.leave();
   if (page === 'board') return run(() => showBoard(Number(arg) || 0));
@@ -400,6 +406,11 @@ $('note').onsubmit = (e) => {
     say('Linki kopyala. Yalnız bir dəfə açılır.');
   });
 };
+
+// Tətbiqdən çıxanda mesajlar bağlanır
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden && location.hash.startsWith('#msgs')) { SEYF.lock(); show(); lastPage = ''; }
+});
 
 // Yönləndirmədə təzə mesaj silinməsin
 window.onhashchange = () => { if (location.hash.length > 1) say(''); show(); };

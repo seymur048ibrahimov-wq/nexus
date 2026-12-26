@@ -57,18 +57,21 @@
     if (!me) { keys = null; box.append(el('a', { href: '#files', textContent: 'Əvvəlcə daxil ol' })); return false; }
     const { id, key } = await json('vault/key');
     if (keys && keys.id === id) return true;
+    const needCode = box.id === 'msgs' && me.mfa;
     keys = null;
     const pass = el('input', { type: 'password', minLength: 10, required: true, placeholder: 'Seyf parolu (ən azı 10 simvol)', autocomplete: 'off' });
     const again = el('input', { type: 'password', placeholder: 'Parolu təkrar yaz', autocomplete: 'off', hidden: !!key });
+    const mfaCode = el('input', { placeholder: 'Authenticator kodu', inputMode: 'numeric', autocomplete: 'one-time-code', hidden: !needCode, required: needCode });
     const form = el('form', { className: 'card' },
       el('b', { textContent: key ? '🔒 Seyfi aç' : '🔐 Seyf yarat' }),
       el('small', { textContent: key ? 'Seyf parolu yalnız bu cihazda işlənir.' : 'Giriş parolundan fərqli parol seç. Unutsan, seyfdəkiləri heç kim, biz də, qaytara bilməz.' }),
-      pass, again, el('button', { textContent: key ? 'Aç' : 'Yarat' }));
+      pass, again, mfaCode, el('button', { textContent: key ? 'Aç' : 'Yarat' }));
     form.onsubmit = (e) => {
       e.preventDefault();
       run(async () => {
         if (!key && pass.value !== again.value) throw new Error('Parollar eyni deyil');
         say('Gözlə...');
+        if (needCode) await json('gate', 'POST', { code: mfaCode.value });
         if (!key) await create(pass.value);
         await unlock(id, key || (await json('vault/key')).key, pass.value);
         say('');

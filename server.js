@@ -8,6 +8,7 @@ const { DatabaseSync } = require('node:sqlite');
 const forum = require('./forum');
 const vault = require('./vault');
 const world = require('./world');
+const feed = require('./feed');
 
 const scrypt = promisify(crypto.scrypt);
 const PORT = Number(process.env.PORT || 3000);
@@ -158,10 +159,12 @@ function startSession(res, user) {
 
 const forumApi = forum({ db, send, readJson, limited, admin: (u) => !!ADMIN && u.email === ADMIN });
 
-const diskUsed = () => db.prepare('SELECT (SELECT COALESCE(SUM(size),0) FROM files) + (SELECT COALESCE(SUM(size),0) FROM vitems) + (SELECT COALESCE(SUM(LENGTH(body)),0) FROM msgs) s').get().s;
+const diskUsed = () => db.prepare('SELECT (SELECT COALESCE(SUM(size),0) FROM files) + (SELECT COALESCE(SUM(size),0) FROM vitems) + (SELECT COALESCE(SUM(LENGTH(body)),0) FROM msgs) + (SELECT COALESCE(SUM(size),0) FROM videos) s').get().s;
 const vaultApi = vault({ db, data: DATA, send, readJson, readBody, limited, totalQuota: () => TOTAL_QUOTA - diskUsed() });
 
 const worldApi = world({ db, send, readJson, limited });
+const feedApi = feed({ db, data: DATA, send, readJson, readBody, limited, admin: (u) => !!ADMIN && u.email === ADMIN,
+  freeDisk: () => TOTAL_QUOTA - diskUsed() });
 
 async function api(req, res, url) {
   const parts = url.pathname.split('/').slice(2);
@@ -237,6 +240,15 @@ async function api(req, res, url) {
   if (await forumApi(req, res, url, route, id, user) !== false) return;
   if (!user) return send(res, 401, { error: 'Daxil ol' });
 
+  if (route === 'feed') return feedApi.handle(req, res, url, parts, user);
+  // Mesaj bölməsinə girəndə MFA kodu (aktivdirsə)
+  if (route === 'gate' && req.method === 'POST') {
+    if (limited('gate:' + user.id, 10, 15 * 60 * 1000)) return send(res, 429, { error: 'Çox cəhd. 15 dəqiqə gözlə.' });
+    const { code } = await readJson(req);
+    const u = db.prepare('SELECT * FROM users WHERE id=?').get(user.id);
+    if (u.totp && !secondFactor(u, code)) return send(res, 403, { error: 'Təsdiq kodu səhvdir' });
+    return send(res, 200, { ok: true });
+  }
   if (route === 'world') return worldApi.handle(req, res, user);
   if (route === 'vault') return vaultApi.handle(req, res, url, parts, user);
   if (req.method === 'GET' && route === 'me') {
@@ -280,6 +292,7 @@ async function api(req, res, url) {
       return send(res, 200, { ok: true });
     }
     if (ADMIN && u.email === ADMIN) return send(res, 403, { error: 'Admin hesabı silinmir' });
+    feedApi.wipe(u.id);
     vaultApi.wipe(u.id);
     worldApi.leave(u.id);
     db.prepare('DELETE FROM comments WHERE user_id=? OR post_id IN (SELECT id FROM posts WHERE user_id=?)').run(u.id, u.id);
@@ -334,6 +347,7 @@ const STATIC = {
   '/tools.js': ['tools.js', 'text/javascript; charset=utf-8'],
   '/world.js': ['world.js', 'text/javascript; charset=utf-8'],
   '/three.module.min.js': ['three.module.min.js', 'text/javascript; charset=utf-8'],
+  '/video.js': ['video.js', 'text/javascript; charset=utf-8'],
   '/safe.js': ['safe.js', 'text/javascript; charset=utf-8'],
   '/sections.js': ['sections.js', 'text/javascript; charset=utf-8'],
   '/manifest.webmanifest': ['manifest.webmanifest', 'application/manifest+json'],

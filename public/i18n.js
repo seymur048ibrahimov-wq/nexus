@@ -19,6 +19,7 @@
     'Mesaj': ['Message', 'Сообщение', 'Mesaj'], 'Cavab yaz': ['Reply', 'Ответить', 'Yanıtla'], '✉️ Müəllifə gizli yaz': ['✉️ Message the author', '✉️ Написать автору', '✉️ Yazara gizli yaz'],
     'Kömək lövhəsi': ['Help board', 'Доска помощи', 'Yardım panosu'], 'Rəsmi müraciət': ['Official report', 'Официальное обращение', 'Resmi başvuru'],
     'Sanal dünya': ['Virtual world', 'Виртуальный мир', 'Sanal dünya'],
+    'Video lenti': ['Videos', 'Видео', 'Videolar'],
     'Ana': ['Home', 'Главная', 'Ana'], 'Lent': ['Feed', 'Лента', 'Akış'], 'Gizli': ['Secret', 'Секрет', 'Gizli'], 'Hesabım': ['Account', 'Аккаунт', 'Hesabım'], 'Seyf': ['Safe', 'Сейф', 'Kasa'],
     'Şəxsi seyf': ['Private safe', 'Личный сейф', 'Özel kasa'], 'Mesajlar': ['Messages', 'Сообщения', 'Mesajlar'],
     '120 istiqamətdə axtar...': ['Search 120 topics...', 'Поиск по 120 темам...', '120 konuda ara...'],
