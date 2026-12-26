@@ -107,6 +107,23 @@ const call = async (url, method = 'GET', body, headers = { 'X-Nexus': '1' }) => 
   await post('posts', { item: 3, title: 'axtarış sınağı', body: 'nar satılır' });
   assert.equal((await (await call('/api/posts?item=0&q=nar')).json()).length, 1);
   assert.equal((await (await call('/api/posts?item=0&q=zzzz')).json()).length, 0);
+  jar = users[2];
+  const me2 = (await (await call('/api/vault/key')).json()).id;
+  jar = users[1];
+  const me1 = (await (await call('/api/vault/key')).json()).id;
+  assert.equal((await post('vault/block/' + me2, {})).status, 200);
+  jar = users[2];
+  assert.equal((await post('vault/msg/' + me1, { iv: 'AAAA', body: 'BBBB' })).status, 403);
+  assert.equal((await (await call('/api/vault/unread?after=0')).json()).n, 1);
+  // Sanal dünya
+  const enter = async (u, extra = {}) => { jar = u; return (await post('world', { room: 'park', x: 1, z: 1, ...extra })).json(); };
+  await enter(users[3], { say: 'salam park' });
+  const seenBy = await enter(users[0] === undefined ? users[3] : users[1]);
+  assert.ok(seenBy.players.some((p) => p.say === 'salam park'));
+  assert.ok((await enter(users[3], { say: 'bax evil.com' })).warning);
+  assert.ok(!(await enter(users[1], {})).players.some((p) => p.say.includes('evil')));
+  jar = '';
+  assert.equal((await post('world', {})).status, 401);
   console.log('Bütün testlər keçdi');
 })().catch((e) => { console.error(e); process.exitCode = 1; })
   .finally(() => { srv.kill(); fs.rmSync(dir, { recursive: true, force: true }); });

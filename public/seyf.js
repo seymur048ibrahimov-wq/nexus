@@ -133,23 +133,49 @@
     const box = $('msgs');
     if (!await gate(box, () => msgPage(to))) return;
     const { msgs } = await json('vault/msg');
-    const who = el('input', { inputMode: 'numeric', placeholder: 'Kimə: istifadəçi nömrəsi', value: to || '', required: true });
+    const who = el('input', { placeholder: 'Kimə: istifadəçi nömrəsi (bir neçəsi vergüllə)', value: to || '', required: true });
     const area = el('textarea', { rows: 3, maxLength: 2000, placeholder: 'Mesaj', required: true });
-    const form = el('form', { className: 'card' }, el('b', { textContent: '💬 Şifrəli mesajlar' }),
-      el('small', { textContent: `Sənin nömrən: ${keys.id} · təhlükəsizlik kodun: ${await code(keys.pub)}` }),
-      who, area, el('button', { textContent: 'Göndər' }));
-    form.onsubmit = (e) => {
-      e.preventDefault();
-      run(async () => {
-        const peer = who.value.replace(/\D/g, '');
+    // Qrup göndərişi: hər alıcıya ayrıca şifrələnir
+    async function send(text) {
+      const peers = [...new Set(who.value.split(/[,;]/).map((s) => s.replace(/\D/g, '')).filter(Boolean))].slice(0, 10);
+      if (!peers.length) throw new Error('Alıcının nömrəsini yaz');
+      for (const peer of peers) {
         const { pub } = await json('vault/pub/' + peer);
         const fp = await code(pub);
-        if (keyChanged(peer, fp) && !confirm(`#${peer} istifadəçisinin təhlükəsizlik kodu dəyişib (${fp}). Yenə də göndərilsin?`)) return;
-        const c = await seal(await shared(pub), enc.encode(area.value), `${keys.id}>${peer}`);
+        if (keyChanged(peer, fp) && !confirm(`#${peer} istifadəçisinin təhlükəsizlik kodu dəyişib (${fp}). Yenə də göndərilsin?`)) continue;
+        const c = await seal(await shared(pub), enc.encode(text), `${keys.id}>${peer}`);
         await json('vault/msg/' + peer, 'POST', { iv: std64(c.slice(0, 12)), body: std64(c.slice(12)) });
-        await msgPage(peer);
-        say('Göndərildi');
+      }
+      await msgPage(peers.join(', '));
+      say('Göndərildi');
+    }
+    const mic = el('button', { type: 'button', className: 'ghost', textContent: '🎤 Səsli mesaj (30 saniyəyədək)' });
+    let rec = null;
+    mic.onclick = () => run(async () => {
+      if (rec) return rec.stop();
+      if (!who.value.trim()) throw new Error('Əvvəlcə alıcının nömrəsini yaz');
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const parts = [];
+      rec = new MediaRecorder(stream, { audioBitsPerSecond: 24000 });
+      const timer = setTimeout(() => rec && rec.stop(), 30000);
+      rec.ondataavailable = (e) => parts.push(e.data);
+      rec.onstop = () => run(async () => {
+        clearTimeout(timer);
+        stream.getTracks().forEach((t) => t.stop());
+        const type = rec.mimeType.split(';')[0];
+        rec = null;
+        mic.textContent = 'Göndərilir...';
+        await send(`\u0001${type};${std64(await new Blob(parts).arrayBuffer())}`);
       });
+      rec.start();
+      mic.textContent = '⏹ Dayandır və göndər';
+    });
+    const form = el('form', { className: 'card' }, el('b', { textContent: '💬 Şifrəli mesajlar' }),
+      el('small', { textContent: `Sənin nömrən: ${keys.id} · təhlükəsizlik kodun: ${await code(keys.pub)}` }),
+      who, area, el('button', { textContent: 'Göndər' }), mic);
+    form.onsubmit = (e) => {
+      e.preventDefault();
+      run(() => send(area.value));
     };
     const list = await Promise.all(msgs.map(async (m) => {
       const mine = m.from_id === keys.id, peer = mine ? m.to_id : m.from_id;
@@ -163,11 +189,21 @@
       } catch {}
       const reply = el('button', { type: 'button', textContent: 'Cavab yaz' });
       reply.onclick = () => { who.value = peer; area.focus(); };
+      const voice = /^\u0001(audio\/(?:webm|ogg|mp4));([A-Za-z0-9+/=]+)$/.exec(text);
+      const content = voice ? el('audio', { controls: true, src: URL.createObjectURL(new Blob([raw(voice[2])], { type: voice[1] })) })
+        : el('p', { className: 'text', textContent: text });
+      const block = el('button', { type: 'button', className: 'ghost', textContent: 'Blokla', hidden: mine });
+      block.onclick = () => run(async () => { await json('vault/block/' + peer, 'POST'); await msgPage(to); say('Bloklandı'); });
       return el('div', { className: 'card' + (mine ? ' mine' : '') },
         el('small', { textContent: `${mine ? 'Sən → #' + peer : '#' + peer + ' → sən'} · ${when(m.created)} · kod: ${check}` }),
-        el('p', { className: 'text', textContent: text }), el('div', { className: 'row' }, reply, delButton('vault/msg/' + m.id, () => msgPage(to))));
+        content, el('div', { className: 'row' }, reply, block, delButton('vault/msg/' + m.id, () => msgPage(to))));
     }));
-    box.replaceChildren(form, ...list, lockButton(() => msgPage(to)));
+    const blocked = (await json('vault/block')).map(({ id }) => {
+      const b = el('button', { type: 'button', className: 'ghost', textContent: `#${id}: blokdan çıxar` });
+      b.onclick = () => run(async () => { await json('vault/block/' + id, 'DELETE'); await msgPage(to); });
+      return b;
+    });
+    box.replaceChildren(form, ...list, ...blocked, lockButton(() => msgPage(to)));
   }
 
   window.SEYF = { safePage, msgPage, lock: () => { keys = null; $('safe').replaceChildren(); $('msgs').replaceChildren(); } };

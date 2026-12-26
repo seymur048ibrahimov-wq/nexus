@@ -84,7 +84,8 @@
     <b id="boardtitle"></b>
     <div id="about" class="card" hidden></div>
     <form id="newpost" class="card" hidden>
-      <select id="helpkind" aria-label="Elanın növü" hidden><option>Kömək lazımdır</option><option>Kömək edə bilərəm</option></select>
+      <select id="kind" aria-label="Elanın növü" hidden></select>
+      <input id="price" type="number" min="0" max="10000000" step="0.01" placeholder="Qiymət, AZN (istəyə görə)" hidden>
       <input id="ptitle" maxlength="120" placeholder="Başlıq" required>
       <textarea id="pbody" rows="4" maxlength="5000" placeholder="Mətn. Parol, kart və şəxsiyyət məlumatı yazma." required></textarea>
       <button>Paylaş</button>
@@ -101,6 +102,7 @@
     <input id="slink" readonly hidden>
   </form>
   <div id="modq" class="page" hidden></div>
+  <div id="world" class="page" hidden></div>
   <div id="safe" class="page" hidden></div>
   <div id="official" class="page" hidden>
     <div class="card">
@@ -123,7 +125,7 @@
     <pre id="secretout" hidden></pre>
     <button id="report" class="ghost">Şikayət et</button>
   </section>
-  <footer><small id="version">NEXUS 1.5</small></footer>
+  <footer><small id="version">NEXUS 2.0</small></footer>
 </main>
 <nav id="tabs" aria-label="Menyu">
   <a href="#"><span>🏠</span>Ana</a>
@@ -135,7 +137,9 @@
 <script src="/safe.js"></script>
 <script src="/sections.js"></script>
 <script src="/info.js"></script>
+<script src="/tools.js"></script>
 <script src="/app.js"></script>
+<script type="module" src="/world.js"></script>
 <script src="/seyf.js"></script>
 <script src="/i18n.js"></script>
 </body>

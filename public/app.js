@@ -65,13 +65,13 @@ function build() {
   const tile = (id, icon, name) => el('a', { href: '#' + id }, el('span', { textContent: icon }), name);
   const ICONS = ['💬', '🛒', '💳', '🔎', '🔐', '💻', '👥', '🎓', '🖥️', '⚖️'];
   const page = (id, name, ...kids) => el('section', { id, className: 'card page', hidden: true }, el('b', { textContent: name }), ...kids);
-  $('home').append(tile('b/0', '🔥', 'Son paylaşımlar'), tile('safe', '🗄️', 'Şəxsi seyf'), tile('msgs', '💬', 'Mesajlar'), tile('note', '✉️', 'Gizli mesaj'), tile('files', '📁', 'Fayllar'), tile('tip', '🕵️', 'Anonim xəbərdarlıq'), tile('b/117', '🆘', 'Kömək lövhəsi'), tile('official', '📞', 'Rəsmi müraciət'));
+  $('home').append(tile('world', '🌍', 'Sanal dünya'), tile('b/0', '🔥', 'Son paylaşımlar'), tile('safe', '🗄️', 'Şəxsi seyf'), tile('msgs', '💬', 'Mesajlar'), tile('note', '✉️', 'Gizli mesaj'), tile('files', '📁', 'Fayllar'), tile('tip', '🕵️', 'Anonim xəbərdarlıq'), tile('b/117', '🆘', 'Kömək lövhəsi'), tile('official', '📞', 'Rəsmi müraciət'));
   let n = 0;
   SECTIONS.forEach(([name, items, links], i) => {
     const list = el('ol', { start: n + 1 }, ...items.map((text) => {
       n++;
       const kids = [el('a', { href: '#b/' + n, textContent: text })];
-      if (LIVE[n]) kids.push(' · ', el('a', { href: '#' + LIVE[n], textContent: 'Alət' }));
+      if (TOOLS[n]) kids.push(' · ', el('a', { href: '#' + TOOLS[n], textContent: 'Alət' }));
       return el('li', {}, ...kids);
     }));
     const ext = links.map(([t, href]) => el('a', { href, textContent: t + ' ↗', target: '_blank', rel: 'noopener noreferrer' }));
@@ -96,11 +96,14 @@ async function showBoard(item) {
   if (!name) return;
   $('boardtitle').textContent = name;
   $('postq').value = '';
-  $('helpkind').hidden = item !== 117;
+  $('kind').hidden = !KINDS[item];
+  $('kind').replaceChildren(...(KINDS[item]?.options || []).map((t) => el('option', { textContent: t, value: t })));
+  $('price').hidden = !KINDS[item]?.price;
   $('posts').replaceChildren();
   $('about').hidden = !item;
   $('about').replaceChildren(...(item ? [el('p', { className: 'text', textContent: INFO[item - 1] }),
-    ...(LIVE[item] ? [el('a', { href: '#' + LIVE[item], textContent: '▶ Aləti aç' })] : [])] : []));
+    ...(TOOLS[item] ? [el('a', { href: '#' + TOOLS[item], textContent: TOOL[TOOLS[item]] })] : []),
+    ...(LINKS[item] || []).map(([t, href]) => el('a', { href, textContent: t + ' ↗', target: '_blank', rel: 'noopener noreferrer' }))] : []));
   const me = await whoami();
   $('newpost').hidden = !me || !item;
   $('loginhint').hidden = !!me || !item;
@@ -114,7 +117,7 @@ async function listPosts(item) {
   $('posts').replaceChildren(...(rows.length ? rows.map((p) => el('a', { href: '#p/' + p.id, className: 'card' },
     el('b', { textContent: p.title }),
     el('small', { textContent: `${p.author} · ${when(p.created)} · ${p.replies} şərh` })))
-    : [el('p', { textContent: q ? 'Heç nə tapılmadı.' : 'Hələ paylaşım yoxdur.' })]));
+    : [el('p', { textContent: q ? 'Heç nə tapılmadı.' : 'Hələ paylaşım yoxdur. İlk paylaşımı sən et.' })]));
 }
 
 function actions(kind, row, after) {
@@ -157,8 +160,14 @@ async function showQueue() {
   $('modq').replaceChildren(el('b', { textContent: 'Şikayət olunanlar' }), ...rows.map((r) => {
     const ok = el('button', { type: 'button', textContent: 'Saxla' });
     ok.onclick = () => run(async () => { await json('admin', 'POST', { kind: r.kind, id: r.id, action: 'restore' }); await showQueue(); });
+    const ban = el('button', { type: 'button', className: 'danger', textContent: 'Müəllifi blokla' });
+    ban.onclick = () => run(async () => {
+      if (!confirm('Müəllif bloklansın və bütün paylaşımları gizlədilsin?')) return;
+      await json('admin', 'POST', { kind: r.kind, id: r.id, action: 'ban' });
+      await showQueue();
+    });
     return el('div', { className: 'card' }, el('a', { href: '#p/' + r.post_id, textContent: r.text }),
-      el('small', { textContent: r.hidden ? 'gizlədilib' : 'görünür' }), ok);
+      el('small', { textContent: r.hidden ? 'gizlədilib' : 'görünür' }), el('div', { className: 'row' }, ok, ban));
   }));
 }
 
@@ -180,6 +189,8 @@ async function show() {
   $('hello').hidden = true;
   if (!share && !current) greet();
   run(badge);
+  if (page === 'world') return run(() => WORLD.enter());
+  window.WORLD?.leave();
   if (page === 'board') return run(() => showBoard(Number(arg) || 0));
   if (page === 'b') { $('board').hidden = false; $('home').hidden = $('search').hidden = true; $('back').hidden = false; return run(() => showBoard(Number(arg) || 0)); }
   if (page === 'p') { $('post').hidden = false; $('home').hidden = $('search').hidden = true; $('back').hidden = false; return run(() => showPost(Number(arg))); }
@@ -209,14 +220,11 @@ async function badge() {
   const tab = $('tabs').querySelector('a[href="#msgs"]');
   let n = 0;
   if (await whoami()) {
-    const { id, msgs } = await json('vault/msg');
-    const key = 'seen:' + id;
+    const open = location.hash.startsWith('#msgs');
     let seen = 0;
-    try { seen = Number(localStorage.getItem(key)) || 0; } catch {}
-    const incoming = msgs.filter((m) => m.to_id === id);
-    if (location.hash.startsWith('#msgs')) {
-      try { if (incoming.length) localStorage.setItem(key, incoming[0].id); } catch {}
-    } else n = incoming.filter((m) => m.id > seen).length;
+    try { seen = Number(localStorage.getItem('seen')) || 0; } catch {}
+    const r = await json('vault/unread?after=' + seen);
+    if (open) { try { localStorage.setItem('seen', r.last); } catch {} } else n = r.n;
   }
   tab.dataset.n = n || '';
 }
@@ -280,6 +288,7 @@ $('upload').onsubmit = (e) => {
 $('copy').onclick = () => run(async () => { await navigator.clipboard.writeText($('link').value); say('Kopyalandı'); });
 $('logout').onclick = () => run(async () => {
   await api('logout', { method: 'POST' });
+  window.WORLD?.leave();
   SEYF.lock();
   $('result').hidden = true; $('link').value = '';
   await show();
@@ -372,8 +381,10 @@ $('newpost').onsubmit = (e) => {
   e.preventDefault();
   run(async () => {
     const item = Number(location.hash.split('/')[1]);
-    const prefix = item === 117 ? $('helpkind').value + ': ' : '';
-    await json('posts', 'POST', { item, title: prefix + $('ptitle').value, body: $('pbody').value });
+    const k = KINDS[item];
+    const prefix = k ? $('kind').value + ': ' : '';
+    const price = k?.price && $('price').value ? ` · ${$('price').value} AZN` : '';
+    await json('posts', 'POST', { item, title: (prefix + $('ptitle').value).slice(0, 120 - price.length) + price, body: $('pbody').value });
     $('newpost').reset();
     await showBoard(item);
   });

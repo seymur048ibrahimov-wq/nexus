@@ -13,6 +13,7 @@ module.exports = function vault({ db, data, send, readJson, readBody, limited, t
   CREATE TABLE IF NOT EXISTS vkeys(user_id INTEGER PRIMARY KEY, pub TEXT, box TEXT, salt TEXT, iv TEXT);
   CREATE TABLE IF NOT EXISTS vitems(id TEXT PRIMARY KEY, user_id INTEGER, meta TEXT, size INTEGER, created INTEGER);
   CREATE TABLE IF NOT EXISTS msgs(id INTEGER PRIMARY KEY, from_id INTEGER, to_id INTEGER, iv TEXT, body TEXT, created INTEGER);
+  CREATE TABLE IF NOT EXISTS blocks(user_id INTEGER, blocked_id INTEGER, UNIQUE(user_id, blocked_id));
   CREATE INDEX IF NOT EXISTS msgs_to ON msgs(to_id);
   CREATE INDEX IF NOT EXISTS msgs_from ON msgs(from_id);
   `);
@@ -66,11 +67,29 @@ module.exports = function vault({ db, data, send, readJson, readBody, limited, t
     if (what === 'msg' && !arg && m === 'GET')
       return send(res, 200, { id: user.id, msgs: db.prepare(`SELECT m.*, k.pub FROM msgs m
         LEFT JOIN vkeys k ON k.user_id = CASE WHEN m.from_id=? THEN m.to_id ELSE m.from_id END
-        WHERE m.from_id=? OR m.to_id=? ORDER BY m.id DESC LIMIT 200`).all(user.id, user.id, user.id) });
+        WHERE m.from_id=? OR m.to_id=? ORDER BY m.id DESC LIMIT 100`).all(user.id, user.id, user.id) });
+    if (what === 'unread' && m === 'GET') {
+      const after = num(url.searchParams.get('after') || '');
+      return send(res, 200, db.prepare('SELECT COUNT(CASE WHEN id>? THEN 1 END) n, COALESCE(MAX(id),0) last FROM msgs WHERE to_id=?').get(after, user.id));
+    }
+    if (what === 'block' && !arg && m === 'GET')
+      return send(res, 200, db.prepare('SELECT blocked_id AS id FROM blocks WHERE user_id=?').all(user.id));
+    if (what === 'block' && arg && (m === 'POST' || m === 'DELETE')) {
+      if (!num(arg) || num(arg) === user.id) return send(res, 400, { error: 'Səhv sorğu' });
+      db.prepare(m === 'POST' ? 'INSERT OR IGNORE INTO blocks VALUES(?,?)' : 'DELETE FROM blocks WHERE user_id=? AND blocked_id=?').run(user.id, num(arg));
+      return send(res, 200, { ok: true });
+    }
     if (what === 'msg' && arg && m === 'POST') {
       if (limited('msg:' + user.id, 30, 60 * 1000)) return send(res, 429, { error: 'Çox mesaj göndərdin, bir az gözlə' });
-      const to = num(arg), body = await readJson(req, 16 * 1024);
-      if (!b64(body.iv, 30) || !b64(body.body, 12000) || to === user.id
+      const to = num(arg), body = await readJson(req, 256 * 1024);
+      if (db.prepare('SELECT 1 FROM banned WHERE user_id=?').get(user.id)
+        || db.prepare('SELECT 1 FROM blocks WHERE user_id=? AND blocked_id=?').get(to, user.id))
+        return send(res, 403, { error: 'Mesaj göndərilmədi' });
+      // Səsli mesajlar böyükdür: istifadəçiyə cəmi 8 MB, server limitindən də kənara çıxmır
+      const sent = db.prepare('SELECT COALESCE(SUM(LENGTH(body)),0) s FROM msgs WHERE from_id=?').get(user.id).s;
+      if (sent + String(body.body || '').length > 8 * 1024 * 1024 || totalQuota() < String(body.body || '').length)
+        return send(res, 413, { error: 'Mesaj yaddaşı dolub, köhnələri sil' });
+      if (!b64(body.iv, 30) || !b64(body.body, 220000) || to === user.id
         || !db.prepare('SELECT 1 FROM vkeys WHERE user_id=?').get(to)) return send(res, 400, { error: 'Mesaj göndərilmədi' });
       if (db.prepare('SELECT COUNT(*) n FROM msgs WHERE from_id=?').get(user.id).n >= 2000)
         return send(res, 413, { error: 'Mesaj limiti dolub, köhnələri sil' });
@@ -89,6 +108,7 @@ module.exports = function vault({ db, data, send, readJson, readBody, limited, t
     db.prepare('DELETE FROM vitems WHERE user_id=?').run(userId);
     db.prepare('DELETE FROM vkeys WHERE user_id=?').run(userId);
     db.prepare('DELETE FROM msgs WHERE from_id=? OR to_id=?').run(userId, userId);
+    db.prepare('DELETE FROM blocks WHERE user_id=? OR blocked_id=?').run(userId, userId);
   }
   return { handle, wipe };
 };

@@ -13,6 +13,7 @@ module.exports = function forum({ db, send, readJson, limited, admin }) {
   CREATE INDEX IF NOT EXISTS posts_item ON posts(item, id);
   CREATE INDEX IF NOT EXISTS comments_post ON comments(post_id);
   `);
+  db.exec('CREATE TABLE IF NOT EXISTS banned(user_id INTEGER PRIMARY KEY)');
   const tables = { post: 'posts', comment: 'comments' };
   const text = (v, max) => String(v || '').trim().slice(0, max);
   const num = (v) => (/^\d{1,12}$/.test(v) ? Number(v) : 0);
@@ -54,6 +55,14 @@ module.exports = function forum({ db, send, readJson, limited, admin }) {
       }
       const body = await readJson(req);
       const table = Object.hasOwn(tables, body.kind) && tables[body.kind];
+      if (table && body.action === 'ban') {
+        const row = db.prepare(`SELECT user_id FROM ${table} WHERE id=?`).get(Number(body.id) || 0);
+        if (!row || row.user_id === user.id) return send(res, 400, { error: 'Səhv sorğu' });
+        db.prepare('INSERT OR IGNORE INTO banned VALUES(?)').run(row.user_id);
+        db.prepare('UPDATE posts SET hidden=1 WHERE user_id=?').run(row.user_id);
+        db.prepare('UPDATE comments SET hidden=1 WHERE user_id=?').run(row.user_id);
+        return send(res, 200, { ok: true });
+      }
       if (!table || body.action !== 'restore') return send(res, 400, { error: 'Səhv sorğu' });
       db.prepare(`UPDATE ${table} SET hidden=0 WHERE id=?`).run(Number(body.id) || 0);
       db.prepare('DELETE FROM flags WHERE kind=? AND ref=?').run(body.kind, Number(body.id) || 0);
@@ -70,6 +79,7 @@ module.exports = function forum({ db, send, readJson, limited, admin }) {
       return send(res, 200, { ok: true });
     }
     if (req.method !== 'POST') return send(res, 404, { error: 'Tapılmadı' });
+    if (db.prepare('SELECT 1 FROM banned WHERE user_id=?').get(user.id)) return send(res, 403, { error: 'Hesabın paylaşım üçün bloklanıb' });
 
     if (route === 'flag') {
       const body = await readJson(req);

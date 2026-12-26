@@ -7,6 +7,7 @@ const { promisify } = require('node:util');
 const { DatabaseSync } = require('node:sqlite');
 const forum = require('./forum');
 const vault = require('./vault');
+const world = require('./world');
 
 const scrypt = promisify(crypto.scrypt);
 const PORT = Number(process.env.PORT || 3000);
@@ -157,8 +158,10 @@ function startSession(res, user) {
 
 const forumApi = forum({ db, send, readJson, limited, admin: (u) => !!ADMIN && u.email === ADMIN });
 
-const diskUsed = () => db.prepare('SELECT (SELECT COALESCE(SUM(size),0) FROM files) + (SELECT COALESCE(SUM(size),0) FROM vitems) s').get().s;
+const diskUsed = () => db.prepare('SELECT (SELECT COALESCE(SUM(size),0) FROM files) + (SELECT COALESCE(SUM(size),0) FROM vitems) + (SELECT COALESCE(SUM(LENGTH(body)),0) FROM msgs) s').get().s;
 const vaultApi = vault({ db, data: DATA, send, readJson, readBody, limited, totalQuota: () => TOTAL_QUOTA - diskUsed() });
+
+const worldApi = world({ db, send, readJson, limited });
 
 async function api(req, res, url) {
   const parts = url.pathname.split('/').slice(2);
@@ -234,6 +237,7 @@ async function api(req, res, url) {
   if (await forumApi(req, res, url, route, id, user) !== false) return;
   if (!user) return send(res, 401, { error: 'Daxil ol' });
 
+  if (route === 'world') return worldApi.handle(req, res, user);
   if (route === 'vault') return vaultApi.handle(req, res, url, parts, user);
   if (req.method === 'GET' && route === 'me') {
     const u = db.prepare('SELECT totp FROM users WHERE id=?').get(user.id);
@@ -277,6 +281,7 @@ async function api(req, res, url) {
     }
     if (ADMIN && u.email === ADMIN) return send(res, 403, { error: 'Admin hesabı silinmir' });
     vaultApi.wipe(u.id);
+    worldApi.leave(u.id);
     db.prepare('DELETE FROM comments WHERE user_id=? OR post_id IN (SELECT id FROM posts WHERE user_id=?)').run(u.id, u.id);
     db.prepare('DELETE FROM posts WHERE user_id=?').run(u.id);
     db.prepare('DELETE FROM flags WHERE user_id=?').run(u.id);
@@ -326,6 +331,9 @@ const STATIC = {
   '/i18n.js': ['i18n.js', 'text/javascript; charset=utf-8'],
   '/info.js': ['info.js', 'text/javascript; charset=utf-8'],
   '/seyf.js': ['seyf.js', 'text/javascript; charset=utf-8'],
+  '/tools.js': ['tools.js', 'text/javascript; charset=utf-8'],
+  '/world.js': ['world.js', 'text/javascript; charset=utf-8'],
+  '/three.module.min.js': ['three.module.min.js', 'text/javascript; charset=utf-8'],
   '/safe.js': ['safe.js', 'text/javascript; charset=utf-8'],
   '/sections.js': ['sections.js', 'text/javascript; charset=utf-8'],
   '/manifest.webmanifest': ['manifest.webmanifest', 'application/manifest+json'],
@@ -335,7 +343,7 @@ const STATIC = {
 };
 
 const server = http.createServer(async (req, res) => {
-  res.setHeader('Content-Security-Policy', "default-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'");
+  res.setHeader('Content-Security-Policy', "default-src 'self'; media-src 'self' blob:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'");
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('Referrer-Policy', 'no-referrer');
   if (PROD) res.setHeader('Strict-Transport-Security', 'max-age=31536000');
