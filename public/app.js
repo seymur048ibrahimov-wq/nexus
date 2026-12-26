@@ -65,7 +65,7 @@ function build() {
   const tile = (id, icon, name) => el('a', { href: '#' + id }, el('span', { textContent: icon }), name);
   const ICONS = ['💬', '🛒', '💳', '🔎', '🔐', '💻', '👥', '🎓', '🖥️', '⚖️'];
   const page = (id, name, ...kids) => el('section', { id, className: 'card page', hidden: true }, el('b', { textContent: name }), ...kids);
-  $('home').append(tile('world', '🌍', 'Sanal dünya'), tile('video', '🎬', 'Video lenti'), tile('b/0', '🔥', 'Son paylaşımlar'), tile('safe', '🗄️', 'Şəxsi seyf'), tile('msgs', '💬', 'Mesajlar'), tile('note', '✉️', 'Gizli mesaj'), tile('files', '📁', 'Fayllar'), tile('tip', '🕵️', 'Anonim xəbərdarlıq'), tile('b/117', '🆘', 'Kömək lövhəsi'), tile('official', '📞', 'Rəsmi müraciət'));
+  $('home').append(tile('world', '🌍', 'Sanal dünya'), tile('video', '🎬', 'Video lenti'), tile('check', '🛡️', 'Kiber yoxlama'), tile('b/0', '🔥', 'Son paylaşımlar'), tile('safe', '🗄️', 'Şəxsi seyf'), tile('msgs', '💬', 'Mesajlar'), tile('note', '✉️', 'Gizli mesaj'), tile('files', '📁', 'Fayllar'), tile('tip', '🕵️', 'Anonim xəbərdarlıq'), tile('b/117', '🆘', 'Kömək lövhəsi'), tile('official', '📞', 'Rəsmi müraciət'));
   let n = 0;
   SECTIONS.forEach(([name, items, links], i) => {
     const list = el('ol', { start: n + 1 }, ...items.map((text) => {
@@ -194,6 +194,8 @@ async function show() {
   lastPage = page;
   if (page !== 'video') window.VIDEO?.stop();
   run(badge);
+  if (page === 'check') return run(() => CHECK.page());
+  if (page !== 'check') $('check').replaceChildren();
   if (page === 'video') return run(() => VIDEO.page());
   if (page === 'world') return run(() => WORLD.enter());
   window.WORLD?.leave();

@@ -1,11 +1,11 @@
 'use strict';
 // Hər istiqamətdə nə etmək olar: NEXUS alətləri, elan növləri, etibarlı keçidlər
 const TOOL = { msgs: '💬 Şifrəli mesaj yaz', note: '✉️ Birdəfəlik mesaj yarat', safe: '🗄️ Seyfdə saxla', files: '📁 Fayl paylaş',
-  tip: '🕵️ Anonim xəbər ver', official: '📞 Rəsmi müraciət nömrələri' };
+  check: '🛡️ Parol və link yoxla', tip: '🕵️ Anonim xəbər ver', official: '📞 Rəsmi müraciət nömrələri' };
 const TOOLS = {};
 for (const [tool, list] of Object.entries({
   msgs: [1, 2, 5, 8, 13, 29, 33, 99, 100], note: [4, 12, 14], files: [11, 60, 106], safe: [42, 59, 64, 66, 111],
-  tip: [15, 114], official: [32, 81, 113, 115, 118, 119, 120],
+  tip: [15, 114], check: [67, 70, 78, 79, 95], official: [32, 81, 113, 115, 118, 119, 120],
 })) for (const n of list) TOOLS[n] = tool;
 
 const KINDS = {};

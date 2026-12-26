@@ -20,6 +20,7 @@
     'Kömək lövhəsi': ['Help board', 'Доска помощи', 'Yardım panosu'], 'Rəsmi müraciət': ['Official report', 'Официальное обращение', 'Resmi başvuru'],
     'Sanal dünya': ['Virtual world', 'Виртуальный мир', 'Sanal dünya'],
     'Video lenti': ['Videos', 'Видео', 'Videolar'],
+    'Kiber yoxlama': ['Cyber check', 'Киберпроверка', 'Siber kontrol'],
     'Ana': ['Home', 'Главная', 'Ana'], 'Lent': ['Feed', 'Лента', 'Akış'], 'Gizli': ['Secret', 'Секрет', 'Gizli'], 'Hesabım': ['Account', 'Аккаунт', 'Hesabım'], 'Seyf': ['Safe', 'Сейф', 'Kasa'],
     'Şəxsi seyf': ['Private safe', 'Личный сейф', 'Özel kasa'], 'Mesajlar': ['Messages', 'Сообщения', 'Mesajlar'],
     '120 istiqamətdə axtar...': ['Search 120 topics...', 'Поиск по 120 темам...', '120 konuda ara...'],

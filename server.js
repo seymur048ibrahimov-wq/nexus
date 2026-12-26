@@ -352,6 +352,7 @@ const STATIC = {
   '/world.js': ['world.js', 'text/javascript; charset=utf-8'],
   '/three.module.min.js': ['three.module.min.js', 'text/javascript; charset=utf-8'],
   '/video.js': ['video.js', 'text/javascript; charset=utf-8'],
+  '/check.js': ['check.js', 'text/javascript; charset=utf-8'],
   '/safe.js': ['safe.js', 'text/javascript; charset=utf-8'],
   '/sections.js': ['sections.js', 'text/javascript; charset=utf-8'],
   '/manifest.webmanifest': ['manifest.webmanifest', 'application/manifest+json'],
@@ -361,7 +362,7 @@ const STATIC = {
 };
 
 const server = http.createServer(async (req, res) => {
-  res.setHeader('Content-Security-Policy', "default-src 'self'; media-src 'self' blob:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'");
+  res.setHeader('Content-Security-Policy', "default-src 'self'; connect-src 'self' https://api.pwnedpasswords.com; media-src 'self' blob:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'");
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('Referrer-Policy', 'no-referrer');
   if (PROD) res.setHeader('Strict-Transport-Security', 'max-age=31536000');
