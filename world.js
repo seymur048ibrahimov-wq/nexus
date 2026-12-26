@@ -25,7 +25,7 @@ module.exports = function world({ db, send, readJson, limited }) {
     const l = b.look && typeof b.look === 'object' ? b.look : {};
     const me = {
       room, seen: now, x: num(b.x, -20, 20), z: num(b.z, -20, 20), ry: num(b.ry, -7, 7), sit: !!b.sit, act: ['wave', 'dance'].includes(b.act) ? b.act : '', voice: !!b.voice,
-      look: { g: int(l.g), skin: int(l.skin), hair: int(l.hair), top: int(l.top), legs: int(l.legs), kit: int(l.kit) },
+      look: { g: int(l.g), skin: int(l.skin), hair: int(l.hair), top: int(l.top), legs: int(l.legs) },
       say: old.say || '', said: old.said || 0,
     };
     let warning;

@@ -22,30 +22,12 @@ const capsule = (r, len) => new THREE.CapsuleGeometry(r, len, 6, 14);
 const ball = (r) => new THREE.SphereGeometry(r, 24, 18);
 const box = (w, h, d) => new THREE.BoxGeometry(w, h, d);
 
-// Kamuflyaj parça toxuması
-function camo(kind) {
-  const tones = kind === 1 ? ['#55633a', '#2f3b22', '#7a7a4c', '#3f3a24'] : ['#b59c70', '#8a7048', '#cdb98f', '#6d5a3c'];
-  const c = document.createElement('canvas'); c.width = c.height = 128;
-  const x = c.getContext('2d');
-  x.fillStyle = tones[0]; x.fillRect(0, 0, 128, 128);
-  for (let i = 0; i < 110; i++) {
-    x.fillStyle = tones[1 + (i % 3)];
-    x.beginPath(); x.ellipse(Math.random() * 128, Math.random() * 128, 4 + Math.random() * 11, 3 + Math.random() * 6, Math.random() * 3, 0, 7); x.fill();
-  }
-  const t = new THREE.CanvasTexture(c);
-  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace;
-  return t;
-}
-
 // İnsan fiquru: bud-diz, çiyin-dirsək oynaqları
 function avatar(look) {
   const g = new THREE.Group();
   const skin = SKIN[look.skin % SKIN.length], hair = HAIR[look.hair % HAIR.length];
-  const uniform = look.kit % 3; // 0: gündəlik, 1: yaşıl, 2: səhra döyüş forması
-  const CAMO = 0x010203; // sonra kamuflyaj toxuması ilə əvəz olunur
-  const top = uniform ? CAMO : CLOTH[look.top % CLOTH.length], legs = uniform ? CAMO : CLOTH[look.legs % CLOTH.length];
+  const top = CLOTH[look.top % CLOTH.length], legs = CLOTH[look.legs % CLOTH.length];
   const girl = look.g % 2 === 1;
-  const skirt = girl && !(look.kit % 3);
   const body = new THREE.Group();
   g.add(body);
   const lathe = (pts, color, y, parent, flat) => {
@@ -57,7 +39,7 @@ function avatar(look) {
   lathe(girl ? [[0.001, 0], [0.17, 0.01], [0.135, 0.17], [0.19, 0.38], [0.2, 0.47], [0.085, 0.58], [0.001, 0.59]]
     : [[0.001, 0], [0.175, 0.01], [0.17, 0.17], [0.245, 0.42], [0.25, 0.5], [0.1, 0.6], [0.001, 0.61]], top, 0.9, body, 0.66);
   lathe([[0.001, 0], [0.16, 0.02], [0.175, 0.1], [0.165, 0.14], [0.001, 0.15]], legs, 0.8, body, 0.68);
-  if (skirt) lathe([[0.3, 0], [0.17, 0.36], [0.001, 0.37]], top, 0.6, body, 0.85).material.side = THREE.DoubleSide;
+  if (girl) lathe([[0.3, 0], [0.17, 0.36], [0.001, 0.37]], top, 0.6, body, 0.85).material.side = THREE.DoubleSide;
   part(new THREE.CylinderGeometry(0.058, 0.07, 0.14, 14), skin, 0, 1.52, 0, body);
   const head = new THREE.Group();
   head.position.set(0, 1.7, 0);
@@ -94,32 +76,10 @@ function avatar(look) {
     return a;
   });
   const feet = [-0.095, 0.095].map((x) => {
-    const l = limb(x, 0.87, 0.4, girl ? 0.078 : 0.09, skirt ? skin : legs, skirt ? skin : legs);
-    part(capsule(0.06, 0.14), skirt ? 0x6d1b2a : 0x1a1c22, 0, l.end - 0.02, 0.05, l.mid).rotation.x = Math.PI / 2;
+    const l = limb(x, 0.87, 0.4, girl ? 0.078 : 0.09, girl ? skin : legs, girl ? skin : legs);
+    part(capsule(0.06, 0.14), girl ? 0x6d1b2a : 0x1a1c22, 0, l.end - 0.02, 0.05, l.mid).rotation.x = Math.PI / 2;
     return l;
   });
-  if (look.kit % 3) {
-    const gear = uniform === 1 ? 0x46532f : 0x8f7a55, dark = uniform === 1 ? 0x1b1d17 : 0x4a3b28;
-    part(box(0.43, 0.36, 0.34), gear, 0, 1.23, 0, body);                       // jilet
-    for (const x of [-0.13, 0, 0.13]) part(box(0.1, 0.12, 0.06), dark, x, 1.13, 0.19, body);
-    part(box(0.38, 0.46, 0.2), gear, 0, 1.22, -0.27, body);                    // çanta
-    part(box(0.26, 0.14, 0.08), dark, 0, 1.13, -0.4, body);
-    part(new THREE.CylinderGeometry(0.09, 0.09, 0.4, 14), 0x6b6248, 0, 1.51, -0.27, body).rotation.z = Math.PI / 2;
-    part(box(0.38, 0.07, 0.27), dark, 0, 0.93, 0, body);                       // kəmər
-    part(new THREE.SphereGeometry(0.19, 28, 16, 0, Math.PI * 2, 0, Math.PI * 0.5), gear, 0, 0.055, -0.01, head).scale.set(1, 1.05, 1.08);
-    part(new THREE.TorusGeometry(0.188, 0.014, 8, 32), dark, 0, 0.055, -0.01, head).rotation.x = Math.PI / 2;
-    part(box(0.23, 0.045, 0.03), 0x0d1117, 0, 0.012, 0.15, head);              // eynək
-    for (const a of arms) part(ball(0.075), dark, 0, 0, 0, a.mid).scale.set(1, 0.8, 1);
-    for (const f of feet) {
-      part(new THREE.CylinderGeometry(0.085, 0.09, 0.22, 14), dark, 0, f.end + 0.09, 0, f.mid);
-      part(box(0.15, 0.1, 0.27), dark, 0, f.end - 0.02, 0.05, f.mid);
-      part(ball(0.082), dark, 0, 0, 0.03, f.mid);
-    }
-  }
-  if (uniform) {
-    const cloth = camo(uniform);
-    g.traverse((o) => { if (o.material?.color.getHex() === CAMO) { o.material.color.set(0xffffff); o.material.map = cloth; } });
-  }
   g.userData = { body, head, arms, feet };
   return g;
 }
@@ -454,7 +414,7 @@ async function enter() {
   };
   const colors = ['Mavi', 'Qırmızı', 'Yaşıl', 'Bənövşəyi', 'Sarı', 'Qara', 'Ağ', 'Çəhrayı'];
   const picks = [pick('g', 'Avatar', ['Oğlan', 'Qız']), pick('skin', 'Dəri rəngi', ['Açıq', 'Buğdayı', 'Qarabuğdayı', 'Tünd']),
-    pick('hair', 'Saç', ['Qara', 'Şabalıdı', 'Qonur', 'Sarışın', 'Qızılı-qırmızı', 'Tünd boz']), pick('top', 'Üst geyim', colors), pick('legs', 'Alt geyim', colors), pick('kit', 'Forma', ['Gündəlik', 'Döyüş forması (yaşıl)', 'Döyüş forması (səhra)'])];
+    pick('hair', 'Saç', ['Qara', 'Şabalıdı', 'Qonur', 'Sarışın', 'Qızılı-qırmızı', 'Tünd boz']), pick('top', 'Üst geyim', colors), pick('legs', 'Alt geyim', colors)];
   const room = make('select', {}, make('option', { value: 'park', textContent: '🌳 Park' }), make('option', { value: 'home', textContent: '🏠 Ev' }));
   const form = make('form', { className: 'card' }, make('b', { textContent: '🌍 Sanal dünya' }),
     make('small', { textContent: 'Avatarını seç. Yerə toxunub gəz, skamyaya toxunub otur. Səsli söhbətdə qarşı tərəf IP ünvanını görə bilər.' }),
