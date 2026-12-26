@@ -18,11 +18,11 @@ const call = async (url, method = 'GET', body, headers = { 'X-Nexus': '1' }) => 
 
 (async () => {
   await new Promise((r) => srv.stdout.once('data', r));
-  const acc = JSON.stringify({ email: 'a@b.az', password: 'test-only-password' });
+  const acc = JSON.stringify({ email: 'a@b.az', born: 1990, password: 'test-only-password' });
   assert.equal((await call('/')).status, 200);
   assert.equal((await call('/api/files')).status, 401);
   assert.equal((await call('/api/register', 'POST', acc, {})).status, 403);
-  assert.equal((await call('/api/register', 'POST', 'null')).status, 400);
+  assert.equal((await call('/api/register', 'POST', acc.replace('1990', String(new Date().getFullYear() - 10)))).status, 400);
   assert.equal((await call('/api/register', 'POST', acc)).status, 200);
   const data = Buffer.alloc(100, 7);
   const { id } = await (await call('/api/files?hours=1&max=1', 'POST', data)).json();
@@ -61,7 +61,7 @@ const call = async (url, method = 'GET', body, headers = { 'X-Nexus': '1' }) => 
   const users = [];
   for (const n of [1, 2, 3, 4]) {
     jar = '';
-    assert.equal((await post('register', { email: `u${n}@b.az`, password })).status, 200);
+    assert.equal((await post('register', { email: `u${n}@b.az`, password, born: 1990 })).status, 200);
     users.push(jar);
   }
   jar = users[0];

@@ -257,7 +257,7 @@ $('auth').onsubmit = (e) => {
   const action = e.submitter?.value || 'login';
   run(async () => {
     try {
-      await api(action, { method: 'POST', body: JSON.stringify({ email: $('email').value, password: $('password').value, code: $('code').value }) });
+      await api(action, { method: 'POST', body: JSON.stringify({ email: $('email').value, password: $('password').value, code: $('code').value, born: Number($('born').value) }) });
     } catch (err) {
       if (err.mfa) { $('code').hidden = false; $('code').focus(); }
       throw err;

@@ -28,6 +28,7 @@
     <input id="password" type="password" placeholder="Parol (ən azı 10 simvol)" autocomplete="current-password" minlength="10" required>
     <label class="check"><input id="showpass" type="checkbox"> Parolu göstər</label>
     <input id="code" placeholder="6 rəqəmli kod və ya bərpa kodu" autocomplete="one-time-code" hidden>
+    <input id="born" type="number" inputmode="numeric" min="1900" max="2100" placeholder="Doğum ili (yalnız qeydiyyat üçün, 18+)">
     <button value="login">Daxil ol</button>
     <button value="register" class="ghost">Qeydiyyat</button>
   </form>
@@ -126,7 +127,7 @@
     <pre id="secretout" hidden></pre>
     <button id="report" class="ghost">Şikayət et</button>
   </section>
-  <footer><small id="version">NEXUS 2.1</small></footer>
+  <footer><small id="version">NEXUS 2.2</small></footer>
 </main>
 <nav id="tabs" aria-label="Menyu">
   <a href="#"><span>🏠</span>Ana</a>

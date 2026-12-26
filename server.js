@@ -184,6 +184,10 @@ async function api(req, res, url) {
       return send(res, 400, { error: 'E-poçt düzgün, parol ən azı 10 simvol olmalıdır' });
     const found = db.prepare('SELECT * FROM users WHERE email=?').get(email);
     if (route === 'register') {
+      // Yalnız 18+. Doğum ili saxlanmır, amma istifadəçinin öz sözüdür, sənədlə yoxlanmır
+      const born = Number(body.born);
+      if (!Number.isInteger(born) || born < 1900 || born > new Date().getFullYear() - 18)
+        return send(res, 400, { error: 'Qeydiyyat yalnız 18 yaşdan yuxarı üçündür. Doğum ilini yaz.' });
       if (found || (ADMIN && email === ADMIN)) return send(res, 409, { error: 'Bu e-poçtla hesab açmaq mümkün olmadı' });
       const salt = crypto.randomBytes(16);
       const hash = await hashPassword(password, salt);
