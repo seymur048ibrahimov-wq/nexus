@@ -11,8 +11,9 @@
 </head>
 <body>
 <main>
+  <select id="lang" aria-label="Language"><option value="az">AZ</option><option value="en">EN</option><option value="ru">RU</option><option value="tr">TR</option></select>
   <h1>NEXUS</h1>
-  <p class="sub">Ağ veb: məxfi və qanuni</p>
+  <p class="sub">🛡️ Ağ veb: məxfi və qanuni</p>
   <p id="msg" role="status"></p>
   <input id="search" type="search" placeholder="120 istiqamətdə axtar..." aria-label="Axtarış">
   <ul id="found" class="card" hidden></ul>
@@ -20,6 +21,8 @@
   <a id="back" href="#" hidden>← Ana səhifə</a>
   <div id="files" class="page" hidden>
   <form id="auth" class="card" hidden>
+    <b>Daxil ol və ya qeydiyyatdan keç</b>
+    <small>Yeni istifadəçi e-poçt və parol yazıb "Qeydiyyat" düyməsini basır.</small>
     <input id="email" type="email" placeholder="E-poçt" autocomplete="username" required>
     <input id="password" type="password" placeholder="Parol (ən azı 10 simvol)" autocomplete="current-password" minlength="10" required>
     <input id="code" placeholder="6 rəqəmli kod və ya bərpa kodu" autocomplete="one-time-code" hidden>
@@ -31,6 +34,7 @@
     <form id="upload" class="card">
       <b id="who"></b>
       <input id="file" type="file" required>
+      <small>🛡️ Yalnız şəkil, video, səs, PDF, mətn və Office sənədləri. Proqram, APK və arxiv qəbul edilmir.</small>
       <label>Müddət
         <select id="hours"><option value="1">1 saat</option><option value="24" selected>24 saat</option><option value="168">7 gün</option></select>
       </label>
@@ -99,7 +103,15 @@
     <button id="report" class="ghost">Şikayət et</button>
   </section>
 </main>
+<nav id="tabs" aria-label="Menyu">
+  <a href="#"><span>🏠</span>Ana</a>
+  <a href="#b/0"><span>💬</span>Lent</a>
+  <a href="#note"><span>✉️</span>Gizli</a>
+  <a href="#files"><span>👤</span>Hesabım</a>
+</nav>
+<script src="/safe.js"></script>
 <script src="/sections.js"></script>
 <script src="/app.js"></script>
+<script src="/i18n.js"></script>
 </body>
 </html>

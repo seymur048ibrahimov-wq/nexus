@@ -1,5 +1,6 @@
 'use strict';
 // Elanlar, müzakirələr, şərhlər və moderasiya
+const { hasLink } = require('./public/safe');
 const FLAGS_TO_HIDE = 3;
 
 module.exports = function forum({ db, send, readJson, limited, admin }) {
@@ -83,6 +84,7 @@ module.exports = function forum({ db, send, readJson, limited, admin }) {
       const item = Number(body.item), title = text(body.title, 120), msg = text(body.body, 5000);
       if (!Number.isInteger(item) || item < 1 || item > 120 || title.length < 3 || msg.length < 3)
         return send(res, 400, { error: 'Başlıq və mətn ən azı 3 simvol olmalıdır' });
+      if (hasLink(title + ' ' + msg)) return send(res, 400, { error: 'Link yerləşdirmək qadağandır' });
       const r = db.prepare('INSERT INTO posts(user_id,item,title,body,created) VALUES(?,?,?,?,?)')
         .run(user.id, item, title, msg, Date.now());
       return send(res, 200, { id: Number(r.lastInsertRowid) });
@@ -92,6 +94,7 @@ module.exports = function forum({ db, send, readJson, limited, admin }) {
       const msg = text((await readJson(req, 16 * 1024)).body, 2000);
       if (!msg || !db.prepare('SELECT 1 FROM posts WHERE id=? AND hidden=0').get(num(id)))
         return send(res, 400, { error: 'Şərh göndərilmədi' });
+      if (hasLink(msg)) return send(res, 400, { error: 'Link yerləşdirmək qadağandır' });
       db.prepare('INSERT INTO comments(post_id,user_id,body,created) VALUES(?,?,?,?)').run(num(id), user.id, msg, Date.now());
       return send(res, 200, { ok: true });
     }

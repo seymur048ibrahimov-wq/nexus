@@ -62,9 +62,10 @@ function el(tag, props = {}, ...kids) {
 }
 
 function build() {
-  const tile = (id, name) => el('a', { href: '#' + id, textContent: name });
+  const tile = (id, icon, name) => el('a', { href: '#' + id }, el('span', { textContent: icon }), name);
+  const ICONS = ['💬', '🛒', '💳', '🔎', '🔐', '💻', '👥', '🎓', '🖥️', '⚖️'];
   const page = (id, name, ...kids) => el('section', { id, className: 'card page', hidden: true }, el('b', { textContent: name }), ...kids);
-  $('home').append(tile('b/0', 'Son paylaşımlar'), tile('note', 'Gizli mesaj'), tile('files', 'Fayllar'), tile('tip', 'Anonim xəbərdarlıq'));
+  $('home').append(tile('b/0', '🔥', 'Son paylaşımlar'), tile('note', '✉️', 'Gizli mesaj'), tile('files', '📁', 'Fayllar'), tile('tip', '🕵️', 'Anonim xəbərdarlıq'));
   let n = 0;
   SECTIONS.forEach(([name, items, links], i) => {
     const list = el('ol', { start: n + 1 }, ...items.map((text) => {
@@ -74,10 +75,10 @@ function build() {
       return el('li', {}, ...kids);
     }));
     const ext = links.map(([t, href]) => el('a', { href, textContent: t + ' ↗', target: '_blank', rel: 'noopener noreferrer' }));
-    $('home').append(tile('s' + i, name));
+    $('home').append(tile('s' + i, ICONS[i] || '📌', name));
     $('sections').append(page('s' + i, name, ...ext, list));
   });
-  $('home').append(tile('lessons', 'Təhlükəsizlik dərsləri'), tile('rules', 'Qaydalar'));
+  $('home').append(tile('lessons', '🎓', 'Təhlükəsizlik dərsləri'), tile('rules', '⛔', 'Qaydalar'));
   $('sections').append(page('lessons', 'Təhlükəsizlik dərsləri', el('ol', {}, ...[
     'Hər sayta ayrı, uzun parol qoy və parol meneceri işlət.', 'İki mərhələli girişi (MFA) aç.',
     'Gözləmədiyin linkə basmazdan əvvəl ünvanı yoxla.', 'Telefonu və tətbiqləri vaxtında yenilə.',
@@ -163,6 +164,7 @@ async function show() {
   $('search').value = '';
   $('found').hidden = true;
   $('back').hidden = !share && !current;
+  for (const a of $('tabs').children) a.classList.toggle('on', a.getAttribute('href') === (location.hash || '#'));
   if (page === 'board') return run(() => showBoard(Number(arg) || 0));
   if (page === 'b') { $('board').hidden = false; $('home').hidden = $('search').hidden = true; $('back').hidden = false; return run(() => showBoard(Number(arg) || 0)); }
   if (page === 'p') { $('post').hidden = false; $('home').hidden = $('search').hidden = true; $('back').hidden = false; return run(() => showPost(Number(arg))); }
@@ -206,6 +208,9 @@ $('upload').onsubmit = (e) => {
   run(async () => {
     const file = $('file').files[0];
     if (file.size > MAX) throw new Error('Fayl 10 MB-dan böyük olmamalıdır');
+    say('Yoxlanılır...');
+    const bad = SAFE.checkFile(file.name, new Uint8Array(await file.arrayBuffer()));
+    if (bad) throw new Error(bad);
     say('Şifrələnir...');
     const { blob, key } = await encrypt(file);
     const { id } = await (await api(`files?hours=${$('hours').value}&max=${$('max').value}`, { method: 'POST', body: blob })).json();
@@ -235,6 +240,8 @@ $('download').onclick = () => run(async () => {
     $('download').hidden = true;
     return;
   }
+  const bad = SAFE.checkFile(name, data);
+  if (bad) throw new Error('Fayl bloklandı: ' + bad);
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([data]));
   a.download = name;

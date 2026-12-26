@@ -33,3 +33,19 @@ button.danger { background: transparent; color: #ff7b72; border: 1px solid #ff7b
 .text, a.card b { white-space: pre-wrap; overflow-wrap: anywhere; }
 a.card { color: inherit; }
 ol li a { overflow-wrap: anywhere; }
+/* Yeni görünüş */
+body { background: radial-gradient(900px 500px at 50% -120px, #1b2a55, #090c16 70%) fixed; }
+main { padding-bottom: 100px; }
+h1 { font-size: 34px; background: linear-gradient(90deg, #4fd1c5, #8b7cf6, #f472b6); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.card { border: 1px solid #26304a; border-radius: 18px; box-shadow: 0 8px 24px #0005; }
+button { background: linear-gradient(90deg, #4fd1c5, #8b7cf6); color: #07101f; border-radius: 12px; }
+input, select, textarea { border-radius: 12px; }
+.grid a { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; min-height: 108px; border-radius: 18px; color: #e6edf3; font-weight: 600; font-size: 14px; background: linear-gradient(145deg, #172140, #111727); border-color: #2a3558; }
+.grid a span { font-size: 30px; }
+.grid a:nth-child(-n+4) { background: linear-gradient(145deg, #1d4d59, #2b2a63); }
+.grid a:active { transform: scale(.97); }
+#tabs { position: fixed; bottom: 0; left: 0; right: 0; display: flex; justify-content: space-around; padding: 8px 4px calc(8px + env(safe-area-inset-bottom)); background: #0d1222f2; border-top: 1px solid #26304a; }
+#tabs a { display: flex; flex-direction: column; align-items: center; font-size: 12px; color: #8b949e; min-width: 64px; }
+#tabs span { font-size: 22px; }
+#tabs a.on { color: #4fd1c5; font-weight: 700; }
+#lang { float: right; width: auto; padding: 6px 10px; }

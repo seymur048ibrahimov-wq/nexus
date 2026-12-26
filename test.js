@@ -82,3 +82,16 @@ const call = async (url, method = 'GET', body, headers = { 'X-Nexus': '1' }) => 
   console.log('Bütün testlər keçdi');
 })().catch((e) => { console.error(e); process.exitCode = 1; })
   .finally(() => { srv.kill(); fs.rmSync(dir, { recursive: true, force: true }); });
+
+{
+  const { checkFile, hasLink } = require('./public/safe');
+  const assert = require('node:assert');
+  const b = (s) => new Uint8Array(Buffer.from(s, 'latin1'));
+  assert.equal(checkFile('a.txt', b('salam')), '');
+  assert.equal(checkFile('a.pdf', b('%PDF-1.7 salam')), '');
+  for (const [n, d] of [['a.apk', 'PK'], ['a.jpg', 'MZ..'], ['a.pdf', '%PDF- /JavaScript'], ['a.docx', 'PK\x03\x04 word/vbaProject.bin'], ['a\u202Egpj.txt', 'x']])
+    assert.notEqual(checkFile(n, b(d)), '', n);
+  for (const s of ['bax https://x.y', 'evil.com gir', 'www.a.b', 'ev\u200bil.ru']) assert.ok(hasLink(s), s);
+  assert.ok(!hasLink('Salam. Sabah görüşək, qiymət 9.90 AZN.'));
+  console.log('Təhlükəsizlik filtri testləri keçdi');
+}
