@@ -95,6 +95,7 @@ async function showBoard(item) {
   const name = item ? itemName(item) : 'Son paylaşımlar';
   if (!name) return;
   $('boardtitle').textContent = name;
+  $('postq').value = '';
   $('posts').replaceChildren();
   $('about').hidden = !item;
   $('about').replaceChildren(...(item ? [el('p', { className: 'text', textContent: INFO[item - 1] }),
@@ -102,11 +103,17 @@ async function showBoard(item) {
   const me = await whoami();
   $('newpost').hidden = !me || !item;
   $('loginhint').hidden = !!me || !item;
-  const rows = await json('posts?item=' + item);
+  await listPosts(item);
+}
+
+async function listPosts(item) {
+  const q = $('postq').value.trim();
+  const rows = await json(`posts?item=${item}&q=${encodeURIComponent(q)}`);
+  if (q !== $('postq').value.trim()) return;
   $('posts').replaceChildren(...(rows.length ? rows.map((p) => el('a', { href: '#p/' + p.id, className: 'card' },
     el('b', { textContent: p.title }),
     el('small', { textContent: `${p.author} · ${when(p.created)} · ${p.replies} şərh` })))
-    : [el('p', { textContent: 'Hələ paylaşım yoxdur.' })]));
+    : [el('p', { textContent: q ? 'Heç nə tapılmadı.' : 'Hələ paylaşım yoxdur.' })]));
 }
 
 function actions(kind, row, after) {
@@ -169,6 +176,8 @@ async function show() {
   $('found').hidden = true;
   $('back').hidden = !share && !current;
   for (const a of $('tabs').children) a.classList.toggle('on', a.getAttribute('href') === (location.hash || '#'));
+  $('hello').hidden = true;
+  if (!share && !current) greet();
   if (page === 'board') return run(() => showBoard(Number(arg) || 0));
   if (page === 'b') { $('board').hidden = false; $('home').hidden = $('search').hidden = true; $('back').hidden = false; return run(() => showBoard(Number(arg) || 0)); }
   if (page === 'p') { $('post').hidden = false; $('home').hidden = $('search').hidden = true; $('back').hidden = false; return run(() => showPost(Number(arg))); }
@@ -193,6 +202,23 @@ async function show() {
   }
 }
 
+// Ana səhifədə: kim daxil olub və nə etmək olar
+async function greet() {
+  const me = await whoami();
+  if (location.hash.length > 1) return;
+  $('hello').replaceChildren(...(me
+    ? [el('b', { textContent: '👋 Xoş gəldin' }), el('small', { textContent: me.email })]
+    : [el('b', { textContent: 'Şəxsi seyf və mesajlar üçün hesab aç' }), el('a', { href: '#files', textContent: 'Daxil ol və ya qeydiyyatdan keç →' })]));
+  $('hello').hidden = false;
+}
+
+$('showpass').onchange = () => { $('password').type = $('showpass').checked ? 'text' : 'password'; };
+let searchTimer;
+$('postq').oninput = () => {
+  clearTimeout(searchTimer);
+  searchTimer = setTimeout(() => run(() => listPosts(Number(location.hash.split('/')[1]) || 0)), 300);
+};
+
 $('auth').onsubmit = (e) => {
   e.preventDefault();
   const action = e.submitter?.value || 'login';
@@ -205,7 +231,10 @@ $('auth').onsubmit = (e) => {
     }
     $('password').value = $('code').value = '';
     $('code').hidden = true;
-    await show();
+    $('showpass').checked = false;
+    $('password').type = 'password';
+    location.hash = '';
+    say(action === 'register' ? 'Hesab yaradıldı. İndi seyfini qura bilərsən.' : 'Daxil oldun');
   });
 };
 
@@ -341,7 +370,8 @@ $('note').onsubmit = (e) => {
   });
 };
 
-window.onhashchange = () => { say(''); show(); };
+// Yönləndirmədə təzə mesaj silinməsin
+window.onhashchange = () => { if (location.hash.length > 1) say(''); show(); };
 build();
 // seyf.js yüklənəndən sonra açılır
 window.addEventListener('DOMContentLoaded', show);

@@ -50,3 +50,7 @@ input, select, textarea { border-radius: 12px; }
 #tabs a.on { color: #4fd1c5; font-weight: 700; }
 #lang { float: right; width: auto; padding: 6px 10px; }
 .card.mine { border-color: #4fd1c5; }
+.check { display: flex; gap: 8px; align-items: center; }
+.check input { width: auto; }
+footer { text-align: center; margin-top: 24px; }
+#postq { margin-bottom: 12px; }

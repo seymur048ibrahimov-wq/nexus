@@ -26,6 +26,14 @@
   const code = async (pubText) => [...new Uint8Array(await crypto.subtle.digest('SHA-256', raw(pubText))).slice(0, 8)]
     .map((b) => b.toString(16).padStart(2, '0')).join('').match(/.{4}/g).join(' ');
 
+  function keyChanged(peer, c) {
+    try {
+      const name = `peer:${keys.id}:${peer}`, old = localStorage.getItem(name);
+      if (!old) localStorage.setItem(name, c);
+      return !!old && old !== c;
+    } catch { return false; }
+  }
+
   async function create(pass) {
     const pair = await crypto.subtle.generateKey({ name: 'ECDH', namedCurve: 'P-256' }, true, ['deriveBits']);
     const pub = std64(await crypto.subtle.exportKey('spki', pair.publicKey));
@@ -135,6 +143,8 @@
       run(async () => {
         const peer = who.value.replace(/\D/g, '');
         const { pub } = await json('vault/pub/' + peer);
+        const fp = await code(pub);
+        if (keyChanged(peer, fp) && !confirm(`#${peer} istifadəçisinin təhlükəsizlik kodu dəyişib (${fp}). Yenə də göndərilsin?`)) return;
         const c = await seal(await shared(pub), enc.encode(area.value), `${keys.id}>${peer}`);
         await json('vault/msg/' + peer, 'POST', { iv: std64(c.slice(0, 12)), body: std64(c.slice(12)) });
         await msgPage(peer);
@@ -149,6 +159,7 @@
         all.set(iv); all.set(body, 12);
         text = dec.decode(await open(await shared(m.pub), all, `${m.from_id}>${m.to_id}`));
         check = await code(m.pub);
+        if (keyChanged(peer, check)) check += ' ⚠️ kod dəyişib';
       } catch {}
       const reply = el('button', { type: 'button', textContent: 'Cavab yaz' });
       reply.onclick = () => { who.value = peer; area.focus(); };

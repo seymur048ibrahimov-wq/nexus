@@ -25,10 +25,12 @@ module.exports = function forum({ db, send, readJson, limited, admin }) {
   return async function handle(req, res, url, route, id, user) {
     if (req.method === 'GET' && route === 'posts') {
       const item = num(url.searchParams.get('item'));
+      const q = text(url.searchParams.get('q'), 60);
       const rows = db.prepare(`SELECT p.id, p.user_id, p.item, p.title, p.created,
         (SELECT COUNT(*) FROM comments c WHERE c.post_id=p.id AND c.hidden=0) AS replies
-        FROM posts p WHERE p.hidden=0 ${item ? 'AND p.item=?' : ''} ORDER BY p.id DESC LIMIT 50`)
-        .all(...(item ? [item] : []));
+        FROM posts p WHERE p.hidden=0 ${item ? 'AND p.item=?' : ''} ${q ? 'AND (instr(p.title,?)>0 OR instr(p.body,?)>0)' : ''}
+        ORDER BY p.id DESC LIMIT 50`)
+        .all(...(item ? [item] : []), ...(q ? [q, q] : []));
       return send(res, 200, rows.map((r) => view(r, user)));
     }
     if (req.method === 'GET' && route === 'post') {

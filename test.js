@@ -103,6 +103,10 @@ const call = async (url, method = 'GET', body, headers = { 'X-Nexus': '1' }) => 
   assert.equal((await call('/api/vault/msg/' + msgs[0].id, 'DELETE')).status, 404);
   jar = '';
   assert.equal((await call('/api/vault/key')).status, 401);
+  jar = users[1];
+  await post('posts', { item: 3, title: 'axtarış sınağı', body: 'nar satılır' });
+  assert.equal((await (await call('/api/posts?item=0&q=nar')).json()).length, 1);
+  assert.equal((await (await call('/api/posts?item=0&q=zzzz')).json()).length, 0);
   console.log('Bütün testlər keçdi');
 })().catch((e) => { console.error(e); process.exitCode = 1; })
   .finally(() => { srv.kill(); fs.rmSync(dir, { recursive: true, force: true }); });
