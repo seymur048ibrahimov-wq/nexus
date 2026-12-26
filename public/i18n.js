@@ -4,7 +4,8 @@
   const T = {
     'Ağ veb: məxfi və qanuni': ['White web: private and legal', 'Белый веб: приватно и законно', 'Beyaz web: gizli ve yasal'],
     '🛡️ Ağ veb: məxfi və qanuni': ['🛡️ White web: private and legal', '🛡️ Белый веб: приватно и законно', '🛡️ Beyaz web: gizli ve yasal'],
-    'Ana': ['Home', 'Главная', 'Ana'], 'Lent': ['Feed', 'Лента', 'Akış'], 'Gizli': ['Secret', 'Секрет', 'Gizli'], 'Hesabım': ['Account', 'Аккаунт', 'Hesabım'],
+    'Ana': ['Home', 'Главная', 'Ana'], 'Lent': ['Feed', 'Лента', 'Akış'], 'Gizli': ['Secret', 'Секрет', 'Gizli'], 'Hesabım': ['Account', 'Аккаунт', 'Hesabım'], 'Seyf': ['Safe', 'Сейф', 'Kasa'], 'Mesaj': ['Messages', 'Сообщения', 'Mesaj'],
+    'Şəxsi seyf': ['Private safe', 'Личный сейф', 'Özel kasa'], 'Mesajlar': ['Messages', 'Сообщения', 'Mesajlar'],
     '120 istiqamətdə axtar...': ['Search 120 topics...', 'Поиск по 120 темам...', '120 konuda ara...'],
     '← Ana səhifə': ['← Home', '← Главная', '← Ana sayfa'],
     'Son paylaşımlar': ['Latest posts', 'Новые посты', 'Son paylaşımlar'], 'Gizli mesaj': ['Secret message', 'Секретное сообщение', 'Gizli mesaj'],

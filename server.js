@@ -6,6 +6,7 @@ const crypto = require('node:crypto');
 const { promisify } = require('node:util');
 const { DatabaseSync } = require('node:sqlite');
 const forum = require('./forum');
+const vault = require('./vault');
 
 const scrypt = promisify(crypto.scrypt);
 const PORT = Number(process.env.PORT || 3000);
@@ -156,6 +157,9 @@ function startSession(res, user) {
 
 const forumApi = forum({ db, send, readJson, limited, admin: (u) => !!ADMIN && u.email === ADMIN });
 
+const diskUsed = () => db.prepare('SELECT (SELECT COALESCE(SUM(size),0) FROM files) + (SELECT COALESCE(SUM(size),0) FROM vitems) s').get().s;
+const vaultApi = vault({ db, data: DATA, send, readJson, readBody, limited, totalQuota: () => TOTAL_QUOTA - diskUsed() });
+
 async function api(req, res, url) {
   const parts = url.pathname.split('/').slice(2);
   const [route, id] = parts;
@@ -230,6 +234,7 @@ async function api(req, res, url) {
   if (await forumApi(req, res, url, route, id, user) !== false) return;
   if (!user) return send(res, 401, { error: 'Daxil ol' });
 
+  if (route === 'vault') return vaultApi.handle(req, res, url, parts, user);
   if (req.method === 'GET' && route === 'me') {
     const u = db.prepare('SELECT totp FROM users WHERE id=?').get(user.id);
     return send(res, 200, { email: user.email, mfa: !!u.totp, admin: !!ADMIN && user.email === ADMIN });
@@ -269,6 +274,7 @@ async function api(req, res, url) {
       return send(res, 200, { ok: true });
     }
     if (ADMIN && u.email === ADMIN) return send(res, 403, { error: 'Admin hesabı silinmir' });
+    vaultApi.wipe(u.id);
     db.prepare('DELETE FROM comments WHERE user_id=? OR post_id IN (SELECT id FROM posts WHERE user_id=?)').run(u.id, u.id);
     db.prepare('DELETE FROM posts WHERE user_id=?').run(u.id);
     db.prepare('DELETE FROM flags WHERE user_id=?').run(u.id);
@@ -296,8 +302,7 @@ async function api(req, res, url) {
     // Kvota yoxlaması və yazı arasında await yoxdur, ona görə limiti keçmək olmur
     const used = db.prepare('SELECT COALESCE(SUM(size),0) s FROM files WHERE user_id=?').get(user.id).s;
     if (used + data.length > QUOTA) return send(res, 413, { error: 'Yaddaş limiti dolub (100 MB)' });
-    const total = db.prepare('SELECT COALESCE(SUM(size),0) s FROM files').get().s;
-    if (total + data.length > TOTAL_QUOTA) return send(res, 507, { error: 'Server yaddaşı doludur' });
+    if (diskUsed() + data.length > TOTAL_QUOTA) return send(res, 507, { error: 'Server yaddaşı doludur' });
     const fid = crypto.randomBytes(16).toString('hex');
     fs.writeFileSync(filePath(fid), data);
     db.prepare('INSERT INTO files(id,user_id,size,created,expires,max_downloads) VALUES(?,?,?,?,?,?)')
@@ -318,6 +323,7 @@ const STATIC = {
   '/app.js': ['app.js', 'text/javascript; charset=utf-8'],
   '/i18n.js': ['i18n.js', 'text/javascript; charset=utf-8'],
   '/info.js': ['info.js', 'text/javascript; charset=utf-8'],
+  '/seyf.js': ['seyf.js', 'text/javascript; charset=utf-8'],
   '/safe.js': ['safe.js', 'text/javascript; charset=utf-8'],
   '/sections.js': ['sections.js', 'text/javascript; charset=utf-8'],
   '/manifest.webmanifest': ['manifest.webmanifest', 'application/manifest+json'],

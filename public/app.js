@@ -65,7 +65,7 @@ function build() {
   const tile = (id, icon, name) => el('a', { href: '#' + id }, el('span', { textContent: icon }), name);
   const ICONS = ['💬', '🛒', '💳', '🔎', '🔐', '💻', '👥', '🎓', '🖥️', '⚖️'];
   const page = (id, name, ...kids) => el('section', { id, className: 'card page', hidden: true }, el('b', { textContent: name }), ...kids);
-  $('home').append(tile('b/0', '🔥', 'Son paylaşımlar'), tile('note', '✉️', 'Gizli mesaj'), tile('files', '📁', 'Fayllar'), tile('tip', '🕵️', 'Anonim xəbərdarlıq'));
+  $('home').append(tile('b/0', '🔥', 'Son paylaşımlar'), tile('safe', '🗄️', 'Şəxsi seyf'), tile('msgs', '💬', 'Mesajlar'), tile('note', '✉️', 'Gizli mesaj'), tile('files', '📁', 'Fayllar'), tile('tip', '🕵️', 'Anonim xəbərdarlıq'));
   let n = 0;
   SECTIONS.forEach(([name, items, links], i) => {
     const list = el('ol', { start: n + 1 }, ...items.map((text) => {
@@ -136,6 +136,7 @@ async function showPost(id) {
     el('a', { href: '#b/' + post.item, textContent: itemName(post.item) }),
     el('div', { className: 'card' }, el('b', { textContent: post.title }), el('small', { textContent: `${post.author} · ${when(post.created)}` }),
       el('p', { className: 'text', textContent: post.body }),
+      el('a', { href: '#msgs/' + post.author.split('#')[1], textContent: '✉️ Müəllifə gizli yaz' }),
       actions('post', post, async () => { location.hash = 'b/' + post.item; })),
     ...comments.map((c) => el('div', { className: 'card' }, el('small', { textContent: `${c.author} · ${when(c.created)}` }),
       el('p', { className: 'text', textContent: c.body }), actions('comment', c, () => showPost(id)))),
@@ -173,6 +174,8 @@ async function show() {
   if (page === 'p') { $('post').hidden = false; $('home').hidden = $('search').hidden = true; $('back').hidden = false; return run(() => showPost(Number(arg))); }
   if (page === 'note') { $('slink').hidden = true; if (!await whoami()) { say('Gizli mesaj üçün daxil ol'); location.hash = 'files'; } return; }
   if (page === 'modq') return run(showQueue);
+  if (page === 'safe') return run(() => SEYF.safePage());
+  if (page === 'msgs') return run(() => SEYF.msgPage(arg));
   if (page !== 'files') return;
   let me = null;
   try { me = await (await api('me')).json(); } catch {}
@@ -229,6 +232,7 @@ $('upload').onsubmit = (e) => {
 $('copy').onclick = () => run(async () => { await navigator.clipboard.writeText($('link').value); say('Kopyalandı'); });
 $('logout').onclick = () => run(async () => {
   await api('logout', { method: 'POST' });
+  SEYF.lock();
   $('result').hidden = true; $('link').value = '';
   await show();
 });
@@ -300,6 +304,7 @@ $('chpass').onclick = () => run(async () => { await account('password', { next: 
 $('delacc').onclick = () => run(async () => {
   if (!confirm('Hesab və bütün fayllar silinəcək. Geri qaytarmaq olmur. Davam edilsin?')) return;
   await account('delete-account');
+  SEYF.lock();
   clearAccount();
   await show();
   say('Hesab silindi');
@@ -338,4 +343,5 @@ $('note').onsubmit = (e) => {
 
 window.onhashchange = () => { say(''); show(); };
 build();
-show();
+// seyf.js yüklənəndən sonra açılır
+window.addEventListener('DOMContentLoaded', show);

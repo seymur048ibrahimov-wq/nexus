@@ -79,6 +79,30 @@ const call = async (url, method = 'GET', body, headers = { 'X-Nexus': '1' }) => 
   for (const u of users.slice(1)) { jar = u; assert.equal((await post('flag/' + p.id, { kind: 'post' })).status, 200); }
   jar = '';
   assert.equal((await call('/api/post/' + p.id)).status, 404);
+  // Seyf və mesajlar: başqasının məlumatına çıxış olmamalıdır
+  const k = { pub: 'AAAA', box: 'BBBB', salt: 'CCCC', iv: 'DDDD' };
+  const ids = [];
+  for (const u of [users[1], users[2]]) {
+    jar = u;
+    assert.equal((await post('vault/key', k)).status, 200);
+    assert.equal((await post('vault/key', k)).status, 409);
+    ids.push((await (await call('/api/vault/key')).json()).id);
+  }
+  jar = users[1];
+  const item = await (await call('/api/vault/items?meta=AAAA', 'POST', Buffer.alloc(100, 1))).json();
+  assert.equal((await call('/api/vault/items/' + item.id)).status, 200);
+  assert.equal((await post('vault/msg/' + ids[1], { iv: 'AAAA', body: 'BBBB' })).status, 200);
+  assert.equal((await post('vault/msg/' + ids[0], { iv: 'AAAA', body: 'BBBB' })).status, 400);
+  jar = users[2];
+  assert.equal((await call('/api/vault/items/' + item.id)).status, 404);
+  assert.equal((await call('/api/vault/items/' + item.id, 'DELETE')).status, 404);
+  const { msgs } = await (await call('/api/vault/msg')).json();
+  assert.equal(msgs.length, 1);
+  jar = users[3];
+  assert.equal((await (await call('/api/vault/msg')).json()).msgs.length, 0);
+  assert.equal((await call('/api/vault/msg/' + msgs[0].id, 'DELETE')).status, 404);
+  jar = '';
+  assert.equal((await call('/api/vault/key')).status, 401);
   console.log('Bütün testlər keçdi');
 })().catch((e) => { console.error(e); process.exitCode = 1; })
   .finally(() => { srv.kill(); fs.rmSync(dir, { recursive: true, force: true }); });
