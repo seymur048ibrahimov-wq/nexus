@@ -84,6 +84,7 @@
     <b id="boardtitle"></b>
     <div id="about" class="card" hidden></div>
     <form id="newpost" class="card" hidden>
+      <select id="helpkind" aria-label="Elanın növü" hidden><option>Kömək lazımdır</option><option>Kömək edə bilərəm</option></select>
       <input id="ptitle" maxlength="120" placeholder="Başlıq" required>
       <textarea id="pbody" rows="4" maxlength="5000" placeholder="Mətn. Parol, kart və şəxsiyyət məlumatı yazma." required></textarea>
       <button>Paylaş</button>
@@ -101,6 +102,20 @@
   </form>
   <div id="modq" class="page" hidden></div>
   <div id="safe" class="page" hidden></div>
+  <div id="official" class="page" hidden>
+    <div class="card">
+      <b>Rəsmi müraciət</b>
+      <small>Korrupsiya, narkotik satışı və ya digər cinayət barədə birbaşa rəsmi quruma xəbər ver. Videonu və adları açıq yayma: günahsız adama zərər vura və sübutu korlaya bilər.</small>
+      <a href="tel:161">📞 161: Korrupsiyaya qarşı qaynar xətt</a>
+      <a href="tel:961">📞 961: Baş Prokurorluğun Çağrı Mərkəzi</a>
+      <a href="tel:102">📞 102: Polis (narkotik və digər cinayətlər)</a>
+      <a href="tel:112">📞 112: Təcili təhlükə</a>
+    </div>
+    <div class="card"><b>Sübutu necə qorumalı</b>
+      <p>Orijinal faylı dəyişmə və silmə. Tarixi, yeri və gördüyünü yaz. Surətini şəxsi seyfdə saxla. Özünü təhlükəyə atma.</p>
+      <a href="#safe">🗄️ Seyfi aç</a>
+    </div>
+  </div>
   <div id="msgs" class="page" hidden></div>
   <section id="share" class="card" hidden>
     <p>Sənə şifrəli fayl göndərilib.</p>
@@ -108,7 +123,7 @@
     <pre id="secretout" hidden></pre>
     <button id="report" class="ghost">Şikayət et</button>
   </section>
-  <footer><small id="version">NEXUS 1.4</small></footer>
+  <footer><small id="version">NEXUS 1.5</small></footer>
 </main>
 <nav id="tabs" aria-label="Menyu">
   <a href="#"><span>🏠</span>Ana</a>

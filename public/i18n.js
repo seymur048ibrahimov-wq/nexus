@@ -17,6 +17,7 @@
     'və ya gizli qeyd yaz': ['or write a secret note', 'или напишите секретную заметку', 'veya gizli not yaz'], '🔒 Seyfi bağla': ['🔒 Lock safe', '🔒 Закрыть сейф', '🔒 Kasayı kilitle'],
     '💬 Şifrəli mesajlar': ['💬 Encrypted messages', '💬 Зашифрованные сообщения', '💬 Şifreli mesajlar'], 'Kimə: istifadəçi nömrəsi': ['To: user number', 'Кому: номер пользователя', 'Kime: kullanıcı numarası'],
     'Mesaj': ['Message', 'Сообщение', 'Mesaj'], 'Cavab yaz': ['Reply', 'Ответить', 'Yanıtla'], '✉️ Müəllifə gizli yaz': ['✉️ Message the author', '✉️ Написать автору', '✉️ Yazara gizli yaz'],
+    'Kömək lövhəsi': ['Help board', 'Доска помощи', 'Yardım panosu'], 'Rəsmi müraciət': ['Official report', 'Официальное обращение', 'Resmi başvuru'],
     'Ana': ['Home', 'Главная', 'Ana'], 'Lent': ['Feed', 'Лента', 'Akış'], 'Gizli': ['Secret', 'Секрет', 'Gizli'], 'Hesabım': ['Account', 'Аккаунт', 'Hesabım'], 'Seyf': ['Safe', 'Сейф', 'Kasa'],
     'Şəxsi seyf': ['Private safe', 'Личный сейф', 'Özel kasa'], 'Mesajlar': ['Messages', 'Сообщения', 'Mesajlar'],
     '120 istiqamətdə axtar...': ['Search 120 topics...', 'Поиск по 120 темам...', '120 konuda ara...'],

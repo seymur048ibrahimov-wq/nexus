@@ -54,3 +54,4 @@ input, select, textarea { border-radius: 12px; }
 .check input { width: auto; }
 footer { text-align: center; margin-top: 24px; }
 #postq { margin-bottom: 12px; }
+#tabs a[data-n]:not([data-n=""]) span::after { content: " ●"; color: #ff7b72; font-size: 12px; }

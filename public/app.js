@@ -65,7 +65,7 @@ function build() {
   const tile = (id, icon, name) => el('a', { href: '#' + id }, el('span', { textContent: icon }), name);
   const ICONS = ['💬', '🛒', '💳', '🔎', '🔐', '💻', '👥', '🎓', '🖥️', '⚖️'];
   const page = (id, name, ...kids) => el('section', { id, className: 'card page', hidden: true }, el('b', { textContent: name }), ...kids);
-  $('home').append(tile('b/0', '🔥', 'Son paylaşımlar'), tile('safe', '🗄️', 'Şəxsi seyf'), tile('msgs', '💬', 'Mesajlar'), tile('note', '✉️', 'Gizli mesaj'), tile('files', '📁', 'Fayllar'), tile('tip', '🕵️', 'Anonim xəbərdarlıq'));
+  $('home').append(tile('b/0', '🔥', 'Son paylaşımlar'), tile('safe', '🗄️', 'Şəxsi seyf'), tile('msgs', '💬', 'Mesajlar'), tile('note', '✉️', 'Gizli mesaj'), tile('files', '📁', 'Fayllar'), tile('tip', '🕵️', 'Anonim xəbərdarlıq'), tile('b/117', '🆘', 'Kömək lövhəsi'), tile('official', '📞', 'Rəsmi müraciət'));
   let n = 0;
   SECTIONS.forEach(([name, items, links], i) => {
     const list = el('ol', { start: n + 1 }, ...items.map((text) => {
@@ -96,6 +96,7 @@ async function showBoard(item) {
   if (!name) return;
   $('boardtitle').textContent = name;
   $('postq').value = '';
+  $('helpkind').hidden = item !== 117;
   $('posts').replaceChildren();
   $('about').hidden = !item;
   $('about').replaceChildren(...(item ? [el('p', { className: 'text', textContent: INFO[item - 1] }),
@@ -178,6 +179,7 @@ async function show() {
   for (const a of $('tabs').children) a.classList.toggle('on', a.getAttribute('href') === (location.hash || '#'));
   $('hello').hidden = true;
   if (!share && !current) greet();
+  run(badge);
   if (page === 'board') return run(() => showBoard(Number(arg) || 0));
   if (page === 'b') { $('board').hidden = false; $('home').hidden = $('search').hidden = true; $('back').hidden = false; return run(() => showBoard(Number(arg) || 0)); }
   if (page === 'p') { $('post').hidden = false; $('home').hidden = $('search').hidden = true; $('back').hidden = false; return run(() => showPost(Number(arg))); }
@@ -202,12 +204,29 @@ async function show() {
   }
 }
 
+// Oxunmamış gələn mesajların sayı (mətn açılmır)
+async function badge() {
+  const tab = $('tabs').querySelector('a[href="#msgs"]');
+  let n = 0;
+  if (await whoami()) {
+    const { id, msgs } = await json('vault/msg');
+    const key = 'seen:' + id;
+    let seen = 0;
+    try { seen = Number(localStorage.getItem(key)) || 0; } catch {}
+    const incoming = msgs.filter((m) => m.to_id === id);
+    if (location.hash.startsWith('#msgs')) {
+      try { if (incoming.length) localStorage.setItem(key, incoming[0].id); } catch {}
+    } else n = incoming.filter((m) => m.id > seen).length;
+  }
+  tab.dataset.n = n || '';
+}
+
 // Ana səhifədə: kim daxil olub və nə etmək olar
 async function greet() {
   const me = await whoami();
   if (location.hash.length > 1) return;
   $('hello').replaceChildren(...(me
-    ? [el('b', { textContent: '👋 Xoş gəldin' }), el('small', { textContent: me.email })]
+    ? [el('b', { textContent: '👋 Xoş gəldin' }), el('small', { textContent: me.email }), el('small', { textContent: `⭐ Xal: ${me.points}` })]
     : [el('b', { textContent: 'Şəxsi seyf və mesajlar üçün hesab aç' }), el('a', { href: '#files', textContent: 'Daxil ol və ya qeydiyyatdan keç →' })]));
   $('hello').hidden = false;
 }
@@ -353,7 +372,8 @@ $('newpost').onsubmit = (e) => {
   e.preventDefault();
   run(async () => {
     const item = Number(location.hash.split('/')[1]);
-    await json('posts', 'POST', { item, title: $('ptitle').value, body: $('pbody').value });
+    const prefix = item === 117 ? $('helpkind').value + ': ' : '';
+    await json('posts', 'POST', { item, title: prefix + $('ptitle').value, body: $('pbody').value });
     $('newpost').reset();
     await showBoard(item);
   });

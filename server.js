@@ -237,7 +237,9 @@ async function api(req, res, url) {
   if (route === 'vault') return vaultApi.handle(req, res, url, parts, user);
   if (req.method === 'GET' && route === 'me') {
     const u = db.prepare('SELECT totp FROM users WHERE id=?').get(user.id);
-    return send(res, 200, { email: user.email, mfa: !!u.totp, admin: !!ADMIN && user.email === ADMIN });
+    // Xal pul deyil: hər paylaşıma 5, hər şərhə 1
+    const points = db.prepare('SELECT (SELECT COUNT(*)*5 FROM posts WHERE user_id=? AND hidden=0) + (SELECT COUNT(*) FROM comments WHERE user_id=? AND hidden=0) p').get(user.id, user.id).p;
+    return send(res, 200, { email: user.email, points, mfa: !!u.totp, admin: !!ADMIN && user.email === ADMIN });
   }
   if (req.method === 'POST' && ['mfa-setup', 'mfa-enable', 'mfa-disable', 'password', 'delete-account'].includes(route)) {
     if (limited('account:' + user.id, 15, 15 * 60 * 1000)) return send(res, 429, { error: 'Çox cəhd. 15 dəqiqə gözlə.' });
