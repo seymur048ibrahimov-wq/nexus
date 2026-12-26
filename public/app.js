@@ -96,6 +96,9 @@ async function showBoard(item) {
   if (!name) return;
   $('boardtitle').textContent = name;
   $('posts').replaceChildren();
+  $('about').hidden = !item;
+  $('about').replaceChildren(...(item ? [el('p', { className: 'text', textContent: INFO[item - 1] }),
+    ...(LIVE[item] ? [el('a', { href: '#' + LIVE[item], textContent: '▶ Aləti aç' })] : [])] : []));
   const me = await whoami();
   $('newpost').hidden = !me || !item;
   $('loginhint').hidden = !!me || !item;
