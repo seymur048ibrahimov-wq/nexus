@@ -28,3 +28,8 @@ pre { white-space: pre-wrap; user-select: all; color: #f6c177; }
 button.danger { background: transparent; color: #ff7b72; border: 1px solid #ff7b72; }
 #search { margin-bottom: 12px; }
 :focus-visible { outline: 2px solid #4fd1c5; outline-offset: 2px; }
+.row { display: flex; gap: 8px; }
+.row button { width: auto; padding: 6px 12px; font-size: 14px; }
+.text, a.card b { white-space: pre-wrap; overflow-wrap: anywhere; }
+a.card { color: inherit; }
+ol li a { overflow-wrap: anywhere; }

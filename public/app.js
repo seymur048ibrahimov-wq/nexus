@@ -64,14 +64,14 @@ function el(tag, props = {}, ...kids) {
 function build() {
   const tile = (id, name) => el('a', { href: '#' + id, textContent: name });
   const page = (id, name, ...kids) => el('section', { id, className: 'card page', hidden: true }, el('b', { textContent: name }), ...kids);
-  $('home').append(tile('files', 'Fayllar'), tile('tip', 'Anonim xəbərdarlıq'));
+  $('home').append(tile('b/0', 'Son paylaşımlar'), tile('note', 'Gizli mesaj'), tile('files', 'Fayllar'), tile('tip', 'Anonim xəbərdarlıq'));
   let n = 0;
   SECTIONS.forEach(([name, items, links], i) => {
     const list = el('ol', { start: n + 1 }, ...items.map((text) => {
       n++;
-      return el('li', {}, el('span', { textContent: text }), LIVE[n]
-        ? el('a', { href: '#' + LIVE[n], textContent: 'Aç' })
-        : el('small', { textContent: 'tezliklə' }));
+      const kids = [el('a', { href: '#b/' + n, textContent: text })];
+      if (LIVE[n]) kids.push(' · ', el('a', { href: '#' + LIVE[n], textContent: 'Alət' }));
+      return el('li', {}, ...kids);
     }));
     const ext = links.map(([t, href]) => el('a', { href, textContent: t + ' ↗', target: '_blank', rel: 'noopener noreferrer' }));
     $('home').append(tile('s' + i, name));
@@ -85,10 +85,74 @@ function build() {
   $('sections').append(page('rules', 'NEXUS-da qadağandır', el('ul', {}, ...BANNED.map((t) => el('li', { textContent: t })))));
 }
 
+const whoami = async () => { try { return await (await api('me')).json(); } catch { return null; } };
+const json = async (url, method, body) => (await api(url, { method, body: body && JSON.stringify(body) })).json();
+const itemName = (n) => SECTIONS.flatMap((s) => s[1])[n - 1];
+const when = (t) => new Date(t).toLocaleString('az');
+
+async function showBoard(item) {
+  const name = item ? itemName(item) : 'Son paylaşımlar';
+  if (!name) return;
+  $('boardtitle').textContent = name;
+  $('posts').replaceChildren();
+  const me = await whoami();
+  $('newpost').hidden = !me || !item;
+  $('loginhint').hidden = !!me || !item;
+  const rows = await json('posts?item=' + item);
+  $('posts').replaceChildren(...(rows.length ? rows.map((p) => el('a', { href: '#p/' + p.id, className: 'card' },
+    el('b', { textContent: p.title }),
+    el('small', { textContent: `${p.author} · ${when(p.created)} · ${p.replies} şərh` })))
+    : [el('p', { textContent: 'Hələ paylaşım yoxdur.' })]));
+}
+
+function actions(kind, row, after) {
+  const flag = el('button', { type: 'button', className: 'ghost', textContent: 'Şikayət et' });
+  flag.onclick = () => run(async () => { await json(`flag/${row.id}`, 'POST', { kind }); say('Şikayət qeydə alındı'); });
+  if (!row.canDelete) return el('div', { className: 'row' }, flag);
+  const del = el('button', { type: 'button', className: 'danger', textContent: 'Sil' });
+  del.onclick = () => run(async () => {
+    if (!confirm('Silinsin?')) return;
+    await json(`${kind}/${row.id}`, 'DELETE');
+    await after();
+  });
+  return el('div', { className: 'row' }, flag, del);
+}
+
+async function showPost(id) {
+  $('post').replaceChildren();
+  const { post, comments } = await json('post/' + id);
+  const me = await whoami();
+  const area = el('textarea', { rows: 3, maxLength: 2000, placeholder: 'Şərh yaz', required: true });
+  const form = el('form', { className: 'card' }, area, el('button', { textContent: 'Göndər' }));
+  form.onsubmit = (e) => {
+    e.preventDefault();
+    run(async () => { await json('comment/' + id, 'POST', { body: area.value }); await showPost(id); });
+  };
+  $('post').replaceChildren(
+    el('a', { href: '#b/' + post.item, textContent: itemName(post.item) }),
+    el('div', { className: 'card' }, el('b', { textContent: post.title }), el('small', { textContent: `${post.author} · ${when(post.created)}` }),
+      el('p', { className: 'text', textContent: post.body }),
+      actions('post', post, async () => { location.hash = 'b/' + post.item; })),
+    ...comments.map((c) => el('div', { className: 'card' }, el('small', { textContent: `${c.author} · ${when(c.created)}` }),
+      el('p', { className: 'text', textContent: c.body }), actions('comment', c, () => showPost(id)))),
+    me ? form : el('a', { href: '#files', textContent: 'Şərh yazmaq üçün daxil ol' }));
+}
+
+async function showQueue() {
+  $('modq').replaceChildren();
+  const rows = await json('admin');
+  $('modq').replaceChildren(el('b', { textContent: 'Şikayət olunanlar' }), ...rows.map((r) => {
+    const ok = el('button', { type: 'button', textContent: 'Saxla' });
+    ok.onclick = () => run(async () => { await json('admin', 'POST', { kind: r.kind, id: r.id, action: 'restore' }); await showQueue(); });
+    return el('div', { className: 'card' }, el('a', { href: '#p/' + r.post_id, textContent: r.text }),
+      el('small', { textContent: r.hidden ? 'gizlədilib' : 'görünür' }), ok);
+  }));
+}
+
 async function show() {
   const share = /^#f\/([a-f0-9]{32})\/([A-Za-z0-9_-]{43})$/.exec(location.hash);
   $('share').hidden = !share;
-  const page = share ? '' : location.hash.slice(1);
+  const [page, arg] = share ? [''] : location.hash.slice(1).split('/');
   let current = false;
   for (const el of document.querySelectorAll('.page')) {
     el.hidden = el.id !== page;
@@ -99,6 +163,11 @@ async function show() {
   $('search').value = '';
   $('found').hidden = true;
   $('back').hidden = !share && !current;
+  if (page === 'board') return run(() => showBoard(Number(arg) || 0));
+  if (page === 'b') { $('board').hidden = false; $('home').hidden = $('search').hidden = true; $('back').hidden = false; return run(() => showBoard(Number(arg) || 0)); }
+  if (page === 'p') { $('post').hidden = false; $('home').hidden = $('search').hidden = true; $('back').hidden = false; return run(() => showPost(Number(arg))); }
+  if (page === 'note') { $('slink').hidden = true; if (!await whoami()) { say('Gizli mesaj üçün daxil ol'); location.hash = 'files'; } return; }
+  if (page === 'modq') return run(showQueue);
   if (page !== 'files') return;
   let me = null;
   try { me = await (await api('me')).json(); } catch {}
@@ -111,6 +180,7 @@ async function show() {
     $('mfastate').textContent = 'MFA: ' + (me.mfa ? 'aktivdir' : 'söndürülüb');
     $('mfasetup').hidden = me.mfa;
     $('mfadisable').hidden = !me.mfa;
+    $('adminlink').hidden = !me.admin;
     await run(loadList);
   }
 }
@@ -159,6 +229,12 @@ $('download').onclick = () => run(async () => {
   const [, id, key] = location.hash.split('/');
   const res = await api('download/' + id, { method: 'POST' });
   const { name, data } = await decrypt(await res.arrayBuffer(), key);
+  if (name === '__mesaj__') {
+    $('secretout').textContent = new TextDecoder().decode(data);
+    $('secretout').hidden = false;
+    $('download').hidden = true;
+    return;
+  }
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([data]));
   a.download = name;
@@ -227,6 +303,27 @@ $('search').oninput = () => {
   }));
   $('found').replaceChildren(...hits);
   $('found').hidden = !hits.length;
+};
+
+$('newpost').onsubmit = (e) => {
+  e.preventDefault();
+  run(async () => {
+    const item = Number(location.hash.split('/')[1]);
+    await json('posts', 'POST', { item, title: $('ptitle').value, body: $('pbody').value });
+    $('newpost').reset();
+    await showBoard(item);
+  });
+};
+$('note').onsubmit = (e) => {
+  e.preventDefault();
+  run(async () => {
+    const { blob, key } = await encrypt(new File([$('stext').value], '__mesaj__'));
+    const { id } = await (await api('files?hours=24&max=1', { method: 'POST', body: blob })).json();
+    $('slink').value = `${location.origin}/#f/${id}/${key}`;
+    $('slink').hidden = false;
+    $('stext').value = '';
+    say('Linki kopyala. Yalnız bir dəfə açılır.');
+  });
 };
 
 window.onhashchange = () => { say(''); show(); };

@@ -57,6 +57,28 @@ const call = async (url, method = 'GET', body, headers = { 'X-Nexus': '1' }) => 
   assert.equal((await post('delete-account', { password: 'another-test-password', code: codes[3] })).status, 200);
   assert.equal((await call('/api/me')).status, 401);
   assert.equal((await call('/api/me')).status, 401);
+  // Lövhə və moderasiya
+  const users = [];
+  for (const n of [1, 2, 3, 4]) {
+    jar = '';
+    assert.equal((await post('register', { email: `u${n}@b.az`, password })).status, 200);
+    users.push(jar);
+  }
+  jar = users[0];
+  const p = await (await post('posts', { item: 7, title: '<b>salam</b>', body: 'ilk paylaşım' })).json();
+  assert.equal((await post('posts', { item: 500, title: 'abc', body: 'abc' })).status, 400);
+  assert.equal((await post('comment/' + p.id, { body: 'şərh' })).status, 200);
+  jar = '';
+  const list = await (await call('/api/posts?item=7')).json();
+  assert.equal(list.length, 1);
+  assert.ok(!JSON.stringify(list).includes('@'));
+  assert.equal((await post('posts', { item: 7, title: 'abc', body: 'abc' })).status, 401);
+  jar = users[1];
+  assert.equal((await call('/api/post/' + p.id, 'DELETE')).status, 404);
+  assert.equal((await call('/api/admin')).status, 403);
+  for (const u of users.slice(1)) { jar = u; assert.equal((await post('flag/' + p.id, { kind: 'post' })).status, 200); }
+  jar = '';
+  assert.equal((await call('/api/post/' + p.id)).status, 404);
   console.log('Bütün testlər keçdi');
 })().catch((e) => { console.error(e); process.exitCode = 1; })
   .finally(() => { srv.kill(); fs.rmSync(dir, { recursive: true, force: true }); });

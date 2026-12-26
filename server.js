@@ -5,6 +5,7 @@ const path = require('node:path');
 const crypto = require('node:crypto');
 const { promisify } = require('node:util');
 const { DatabaseSync } = require('node:sqlite');
+const forum = require('./forum');
 
 const scrypt = promisify(crypto.scrypt);
 const PORT = Number(process.env.PORT || 3000);
@@ -15,6 +16,8 @@ const MAX_FILE = 10 * 1024 * 1024;        // bir fayl
 const QUOTA = 100 * 1024 * 1024;          // bir istifadəçi (Free)
 const SESSION_MS = 24 * 3600 * 1000;
 const TOTAL_QUOTA = Number(process.env.TOTAL_QUOTA_MB || 400) * 1024 * 1024; // bütün disk
+// Admin: bu e-poçtla ƏVVƏLCƏ qeydiyyatdan keç, sonra dəyişəni əlavə et
+const ADMIN = (process.env.ADMIN_EMAIL || '').trim().toLowerCase();
 const SCRYPT = { N: 2 ** 15, r: 8, p: 1, maxmem: 64 * 1024 * 1024 };
 
 fs.mkdirSync(path.join(DATA, 'files'), { recursive: true });
@@ -123,9 +126,9 @@ function readBody(req, max) {
   });
 }
 
-async function readJson(req) {
+async function readJson(req, max = 4096) {
   try {
-    const v = JSON.parse((await readBody(req, 4096)).toString() || '{}');
+    const v = JSON.parse((await readBody(req, max)).toString() || '{}');
     return v && typeof v === 'object' ? v : {};
   } catch (e) {
     throw Object.assign(new Error('Səhv sorğu'), { code: e.code || 400 });
@@ -151,6 +154,8 @@ function startSession(res, user) {
   send(res, 200, { email: user.email }, { 'Set-Cookie': cookie(token, SESSION_MS / 1000) });
 }
 
+const forumApi = forum({ db, send, readJson, limited, admin: (u) => !!ADMIN && u.email === ADMIN });
+
 async function api(req, res, url) {
   const parts = url.pathname.split('/').slice(2);
   const [route, id] = parts;
@@ -169,10 +174,10 @@ async function api(req, res, url) {
       return send(res, 400, { error: 'E-poçt düzgün, parol ən azı 10 simvol olmalıdır' });
     const found = db.prepare('SELECT * FROM users WHERE email=?').get(email);
     if (route === 'register') {
-      if (found) return send(res, 409, { error: 'Bu e-poçtla hesab açmaq mümkün olmadı' });
+      if (found || (ADMIN && email === ADMIN)) return send(res, 409, { error: 'Bu e-poçtla hesab açmaq mümkün olmadı' });
       const salt = crypto.randomBytes(16);
       const hash = await hashPassword(password, salt);
-      const r = db.prepare('INSERT OR IGNORE INTO users(email,salt,hash,kdf) VALUES(?,?,?,2)').run(email, salt, hash);
+      const r = db.prepare('INSERT OR IGNORE INTO users(id,email,salt,hash,kdf) VALUES(?,?,?,?,2)').run(crypto.randomInt(100000, 1e12), email, salt, hash);
       if (!r.changes) return send(res, 409, { error: 'Bu e-poçtla hesab açmaq mümkün olmadı' });
       return startSession(res, { id: Number(r.lastInsertRowid), email });
     }
@@ -222,11 +227,12 @@ async function api(req, res, url) {
   }
 
   const user = currentUser(req);
+  if (await forumApi(req, res, url, route, id, user) !== false) return;
   if (!user) return send(res, 401, { error: 'Daxil ol' });
 
   if (req.method === 'GET' && route === 'me') {
     const u = db.prepare('SELECT totp FROM users WHERE id=?').get(user.id);
-    return send(res, 200, { email: user.email, mfa: !!u.totp });
+    return send(res, 200, { email: user.email, mfa: !!u.totp, admin: !!ADMIN && user.email === ADMIN });
   }
   if (req.method === 'POST' && ['mfa-setup', 'mfa-enable', 'mfa-disable', 'password', 'delete-account'].includes(route)) {
     if (limited('account:' + user.id, 15, 15 * 60 * 1000)) return send(res, 429, { error: 'Çox cəhd. 15 dəqiqə gözlə.' });
@@ -262,6 +268,10 @@ async function api(req, res, url) {
       db.prepare('DELETE FROM sessions WHERE user_id=? AND token<>?').run(u.id, sha(sessionToken(req)));
       return send(res, 200, { ok: true });
     }
+    if (ADMIN && u.email === ADMIN) return send(res, 403, { error: 'Admin hesabı silinmir' });
+    db.prepare('DELETE FROM comments WHERE user_id=? OR post_id IN (SELECT id FROM posts WHERE user_id=?)').run(u.id, u.id);
+    db.prepare('DELETE FROM posts WHERE user_id=?').run(u.id);
+    db.prepare('DELETE FROM flags WHERE user_id=?').run(u.id);
     for (const f of db.prepare('SELECT id FROM files WHERE user_id=?').all(u.id)) fs.rmSync(filePath(f.id), { force: true });
     db.prepare('DELETE FROM files WHERE user_id=?').run(u.id);
     db.prepare('DELETE FROM sessions WHERE user_id=?').run(u.id);
@@ -307,6 +317,9 @@ const STATIC = {
   '/': ['index.html', 'text/html; charset=utf-8'],
   '/app.js': ['app.js', 'text/javascript; charset=utf-8'],
   '/sections.js': ['sections.js', 'text/javascript; charset=utf-8'],
+  '/manifest.webmanifest': ['manifest.webmanifest', 'application/manifest+json'],
+  '/icon-192.png': ['icon-192.png', 'image/png'],
+  '/icon-512.png': ['icon-512.png', 'image/png'],
   '/style.css': ['style.css', 'text/css; charset=utf-8'],
 };
 
